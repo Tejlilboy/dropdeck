@@ -25,7 +25,7 @@ Item {
     property string pushing: ""
     property string flash: ""
 
-    readonly property int refreshMs: 5 * 60 * 1000
+    readonly property int refreshMs: 60 * 1000
     readonly property var repos: viewer ? viewer.repositories.nodes : []
     readonly property var repo: repos.length ? repos[Math.min(selected, repos.length - 1)] : null
     readonly property var repoLocal: repo ? local[repo.name] : undefined
@@ -61,14 +61,15 @@ Item {
             if (parsed.errors) throw new Error(parsed.errors[0].message);
             viewer = parsed.data.viewer;
             error = "";
-            github.scanLocal(viewer.login);
+            if (active) github.scanLocal(viewer.login);
         } catch (e) {
             error = "Unexpected reply from GitHub: " + e.message;
         }
     }
-    function refresh() {
+    // Not forced: clocksheet.py answers from its cache if it's under 5 minutes old.
+    function refresh(force) {
         loading = true;
-        github.refresh();
+        github.refresh(!!force);
     }
     function showFlash(text) {
         flash = text;
@@ -79,11 +80,12 @@ Item {
         const cached = github.cached();
         if (cached) apply(cached);
     }
+    // Remote data and local scans run only while this tab is visible.
     onActiveChanged: {
         now = Date.now();
         if (!active) return;
         if (viewer) github.scanLocal(viewer.login);
-        if (now - fetchedAt > refreshMs) refresh();
+        if (now - fetchedAt > refreshMs) refresh(false);
     }
 
     Connections {
@@ -95,7 +97,7 @@ Item {
             gh.pushing = "";
             gh.showFlash(ok ? "Pushed " + name : msg);
             if (gh.viewer) gh.github.scanLocal(gh.viewer.login);
-            if (ok) gh.refresh();
+            if (ok) gh.refresh(true);
         }
     }
     Timer { interval: 30000; running: gh.active; repeat: true; onTriggered: gh.now = Date.now() }
@@ -287,7 +289,7 @@ Item {
                     NavButton {
                         iconName: "refresh"
                         implicitHeight: 24
-                        onClicked: gh.refresh()
+                        onClicked: gh.refresh(true)
                         opacity: gh.loading ? 0.5 : 1
                     }
                 }

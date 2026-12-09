@@ -380,10 +380,14 @@ class GitHub(QObject):
     localReady = Signal(str)           # JSON: {repoName: {path, branch, changed, ahead, behind}}
     pushDone = Signal(str, bool, str)  # repoName, ok, message
 
+    CACHE_MAX_AGE = 300  # s; unforced refreshes are answered from the cache below this age
+    SCAN_MAX_AGE = 60    # s; each WSL scan wakes the WSL VM, so reuse recent results
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._fetching = False
         self._scanning = False
+        self._last_scan: tuple[float, str, str] | None = None  # (time, owner, json)
 
     @staticmethod
     def _thread(fn) -> None:
@@ -396,9 +400,16 @@ class GitHub(QObject):
         except OSError:
             return ""
 
-    @Slot()
-    def refresh(self) -> None:
+    @Slot(bool)
+    def refresh(self, force: bool) -> None:
         if self._fetching:
+            return
+        try:
+            fresh = time.time() - GITHUB_CACHE.stat().st_mtime < self.CACHE_MAX_AGE
+        except OSError:
+            fresh = False
+        if fresh and not force:
+            self.dataReady.emit(self.cached())
             return
         self._fetching = True
 
@@ -422,6 +433,9 @@ class GitHub(QObject):
     def scanLocal(self, owner: str) -> None:
         if self._scanning:
             return
+        if self._last_scan and self._last_scan[1] == owner and time.monotonic() - self._last_scan[0] < self.SCAN_MAX_AGE:
+            self.localReady.emit(self._last_scan[2])
+            return
         self._scanning = True
         pattern = re.compile(rf"github\.com[:/]{re.escape(owner)}/([^/]+?)(?:\.git)?/?$", re.I)
 
@@ -433,8 +447,10 @@ class GitHub(QObject):
                     if m and m.group(1) not in found:
                         found[m.group(1)] = parse_status(path, head, changed)
             finally:
+                result = json.dumps(found)
+                self._last_scan = (time.monotonic(), owner, result)
                 self._scanning = False
-                self.localReady.emit(json.dumps(found))
+                self.localReady.emit(result)
         self._thread(work)
 
     @staticmethod
@@ -474,6 +490,8 @@ class GitHub(QObject):
     def push(self, name: str, path: str) -> None:
         argv = ["wsl.exe", "-e", "git", "-C", path, "push"] if path.startswith("/") else ["git", "-C", path, "push"]
 
+        self._last_scan = None  # status changes after a push
+
         def work():
             try:
                 r = run(argv, 120)
@@ -489,13 +507,17 @@ class GitHub(QObject):
         QGuiApplication.clipboard().setText(text)
 
 
-# ── Desktop pill visibility: hide it while the active window covers it ──────
+# ── Desktop pill visibility ──────────────────────────────────────────────────
+# Hidden while the active window covers the top-center, and after PILL_IDLE seconds without the
+# mouse in that zone; moving the mouse there (or closing the sheet) brings it back.
 class Rect(ctypes.Structure):
     _fields_ = [("left", wt.LONG), ("top", wt.LONG), ("right", wt.LONG), ("bottom", wt.LONG)]
 
 
 DESKTOP_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 PILL_ZONE_HALF_WIDTH, PILL_ZONE_HEIGHT = 160, 48  # physical px around the top-center of the primary screen
+PILL_IDLE = 10.0
+POLL_MS = 250
 
 
 def window_rect(hwnd: int) -> Rect:
@@ -525,10 +547,12 @@ class Bridge(QObject):
         self._calendar = Calendar(self)
         self._github = GitHub(self)
         self._pill_hidden = False
+        self._covered = False
         self._sheet_open = False
-        self.own_windows: set[int] = set()
-        self._watch = QTimer(self, interval=300)
-        self._watch.timeout.connect(self._check_foreground)
+        self._last_activity = time.monotonic()
+        self._pid = os.getpid()
+        self._watch = QTimer(self, interval=POLL_MS)
+        self._watch.timeout.connect(self._poll)
         self._watch.start()
 
     stats = Property(QObject, lambda self: self._stats, constant=True)
@@ -543,6 +567,7 @@ class Bridge(QObject):
     def _set_sheet_open(self, value: bool) -> None:
         if value != self._sheet_open:
             self._sheet_open = value
+            self._last_activity = time.monotonic()  # pill stays up for a while after the sheet closes
             self.sheetOpenChanged.emit()
 
     sheetOpen = Property(bool, _get_sheet_open, _set_sheet_open, notify=sheetOpenChanged)
@@ -562,19 +587,29 @@ class Bridge(QObject):
         elif verb == "quit":
             QGuiApplication.quit()
 
-    def _check_foreground(self) -> None:
+    def _poll(self) -> None:
+        cx = user32.GetSystemMetrics(0) // 2  # primary screen center (physical px; Qt is DPI-aware)
+        now = time.monotonic()
+
         hwnd = user32.GetForegroundWindow()
-        if not hwnd or hwnd in self.own_windows:
-            return
-        covered = False
-        if user32.IsWindowVisible(wt.HWND(hwnd)) and not user32.IsIconic(wt.HWND(hwnd)) \
-                and class_name(hwnd) not in DESKTOP_CLASSES:
-            r = window_rect(hwnd)
-            cx = user32.GetSystemMetrics(0) // 2  # primary screen width (physical px; Qt is DPI-aware)
-            covered = (r.left < cx + PILL_ZONE_HALF_WIDTH and r.right > cx - PILL_ZONE_HALF_WIDTH
-                       and r.top < PILL_ZONE_HEIGHT and r.bottom > 0)
-        if covered != self._pill_hidden:
-            self._pill_hidden = covered
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
+        if hwnd and pid.value != self._pid:  # our own sheet being active changes nothing
+            self._covered = False
+            if user32.IsWindowVisible(wt.HWND(hwnd)) and not user32.IsIconic(wt.HWND(hwnd)) \
+                    and class_name(hwnd) not in DESKTOP_CLASSES:
+                r = window_rect(hwnd)
+                self._covered = (r.left < cx + PILL_ZONE_HALF_WIDTH and r.right > cx - PILL_ZONE_HALF_WIDTH
+                                 and r.top < PILL_ZONE_HEIGHT and r.bottom > 0)
+
+        pt = wt.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        if abs(pt.x - cx) < PILL_ZONE_HALF_WIDTH and 0 <= pt.y < PILL_ZONE_HEIGHT:
+            self._last_activity = now
+
+        hidden = self._covered or now - self._last_activity > PILL_IDLE
+        if hidden != self._pill_hidden:
+            self._pill_hidden = hidden
             self.pillHiddenChanged.emit()
 
 
@@ -614,12 +649,10 @@ def main() -> int:
     engine = QQmlApplicationEngine()
     engine.warnings.connect(lambda errors: problems.extend(e.toString() for e in errors))
     engine.setInitialProperties({"bridge": bridge})
-    for qml in ("Sheet.qml", "Pill.qml"):
-        engine.load(QUrl.fromLocalFile(str(HERE / "qml" / qml)))
-    if len(engine.rootObjects()) < 2:
+    engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
+    if not engine.rootObjects():
         STATUS_FILE.write_text("Failed to load:\n" + "\n".join(problems or ["unknown error"]), encoding="utf-8")
         return 1
-    bridge.own_windows = {int(w.winId()) for w in engine.rootObjects()}
 
     server = QLocalServer()
     QLocalServer.removeServer(SERVER_NAME)

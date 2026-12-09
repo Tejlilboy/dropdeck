@@ -36,16 +36,18 @@ Window {
         property date today: new Date()
         property bool expanded: win.visible
     }
+    // Ticks once a minute, on the minute (no seconds shown).
     Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
-            clockHub.now = new Date();
-            if (clockHub.now.toDateString() !== clockHub.today.toDateString()) {
-                clockHub.today = clockHub.now;
-            }
+        id: minuteTimer
+        onTriggered: win.tick()
+    }
+    function tick() {
+        clockHub.now = new Date();
+        if (clockHub.now.toDateString() !== clockHub.today.toDateString()) {
+            clockHub.today = clockHub.now;
         }
+        minuteTimer.interval = 60050 - Date.now() % 60000;
+        if (visible) minuteTimer.restart();
     }
 
     Settings {
@@ -54,10 +56,12 @@ Window {
         property int lastTab: 0
     }
 
+    signal closed()
+
     function open(tab) {
         if (tab >= 0 && tab < tabs.count) tabs.currentIndex = tab;
-        clockHub.now = new Date();
         show();
+        tick();
         raise();
         requestActivate();
         sheet.forceActiveFocus();
@@ -65,17 +69,12 @@ Window {
     }
     function close() {
         wasActive = false;
+        minuteTimer.stop();
         hide();
+        closed();
     }
     function cycle(step) {
         tabs.currentIndex = (tabs.currentIndex + step + tabs.count) % tabs.count;
-    }
-
-    Connections {
-        target: win.bridge
-        function onToggleRequested() { win.visible ? win.close() : win.open(-1); }
-        function onOpenRequested(tab) { win.open(tab); }
-        function onCloseRequested() { win.close(); }
     }
 
     onActiveChanged: {

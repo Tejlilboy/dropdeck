@@ -3,6 +3,18 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Grey pill, pill auto-hide, much lighter footprint
+
+- Pill is now black/grey (mantle tab, surface0 pill, light text; user: theme is black/grey/white).
+- Pill slides up after 10 s without the mouse in the top-center zone; mouse there brings it back;
+  it also shows for 10 s after the sheet closes. Win+Alt+C still opens the sheet.
+- User said it was too heavy. Measured: app ~0.3% CPU / 153 MB, but the WSL VM (~1 GB) was kept
+  awake because the app ran from `\\wsl.localhost` and scanned WSL at startup. Changes:
+  `install.ps1` copies `windows/` to `%LOCALAPPDATA%\clocksheet\app` and runs it from there;
+  no GitHub/WSL calls until the GitHub tab is visible (gh cache 5 min, scan reused for 1 min);
+  sheet is created on demand by `Main.qml` and destroyed 30 s after closing; pill and sheet clocks
+  tick once a minute instead of every second; foreground check finds own windows by process id.
+
 ## 2026-12-09: [Windows] First cut of the clock sheet port (`windows/`)
 
 - Cloned into WSL (`~/Documents/projects/kde-desktop-widgets`); runs with Windows Python from
