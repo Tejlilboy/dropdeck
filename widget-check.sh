@@ -1,6 +1,6 @@
 #!/bin/bash
 # Login health check for the custom desktop pieces: Clock Hub, Search Bar + Clock Sheet,
-# their global shortcuts, and the no-border Panel Colorizer preset.
+# their global shortcuts, the Greeting widget, the Panel Colorizer presets and the grey look.
 # A Plasma/Qt update can change APIs they depend on; if either fails to load,
 # this pops up a notification with the error instead of failing silently.
 #
@@ -48,6 +48,22 @@ RAISED="$HOME/.config/panel-colorizer/presets/Mokka Top Panel Raised/settings.js
 [[ -s "$RAISED" ]] && grep -q 'Mokka Top Panel Raised' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" \
     || problems+=("Top bar no longer uses the 'Mokka Top Panel Raised' preset (items will drop 2px).")
 
+# ── Look: grey accent, grey avatar, right panel docked flush ────────────────
+grep -A20 '^\[Colors:Selection\]' "$HOME/.config/kdeglobals" | grep -q '^DecorationFocus=166,173,200$' \
+    || problems+=("Accent is no longer grey (colour scheme was re-applied). Re-run: plasma-apply-colorscheme --accent-color '#a6adc8'")
+[[ -s "$HOME/.face.icon" ]] \
+    || problems+=("Grey avatar ~/.face.icon is gone. Restore: cp ~/Documents/projects/icons/avatar.png ~/.face.icon")
+grep -A2 '^\[PlasmaViews\]\[Panel 33\]$' "$HOME/.config/plasmashellrc" | grep -q '^floating=0$' \
+    || problems+=("Right panel is floating again (gap on the desktop).")
+grep -q '"top": 2' "$RAISED" 2>/dev/null \
+    || problems+=("'Mokka Top Panel Raised' preset lost its 2px raise.")
+
+# ── Packages these depend on, kept from being removed as orphans ─────────────
+for pkg in pyside6 plasma6-applets-panel-colorizer; do
+    pacman -Qi "$pkg" 2>/dev/null | grep -q '^Install Reason *: Explicitly' \
+        || problems+=("$pkg is only installed as a dependency; an orphan cleanup could remove it. Run: sudo pacman -D --asexplicit $pkg")
+done
+
 # ── Clock Hub: still in the panel, and no QML errors since plasmashell started ─
 if ! grep -q '^plugin=local.clockhub$' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"; then
     problems+=("Clock Hub is no longer in the panel.")
@@ -60,7 +76,7 @@ if pid=$(pgrep -xo plasmashell); then
     since=$(date -d "$(ps -o lstart= -p "$pid")" '+%F %T')
     err=$(journalctl --user --since "$since" -o cat --no-pager 2>/dev/null \
           | grep -m 2 -iE '(clockhub|greeting).*(error|unavailable|TypeError|ReferenceError|is not a type|not installed)')
-    [[ -n "$err" ]] && problems+=("Clock Hub error: ${err:0:300}")
+    [[ -n "$err" ]] && problems+=("Panel widget error: ${err:0:300}")
 fi
 
 # ── Report ──────────────────────────────────────────────────────────────────

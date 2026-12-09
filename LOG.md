@@ -3,6 +3,18 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: Update-proofing pass for today's changes
+
+- `widget-check.sh` now also checks: grey accent still in `[Colors:Selection]` (a colour-scheme re-apply
+  would bring purple back), `~/.face.icon` exists, right panel `floating=0`, Raised preset keeps top 2,
+  and that `pyside6` + `plasma6-applets-panel-colorizer` are marked explicitly installed.
+- Why the package check: pyside6 was only pulled in by FreeCAD, and Panel Colorizer only by `garuda-mokka`.
+  Removing FreeCAD or Garuda dropping the dependency would make them orphans, and an orphan cleanup
+  would delete them, killing the search bar/clock sheet or the panel styling.
+  Fix (needs the user's password): `sudo pacman -D --asexplicit pyside6 plasma6-applets-panel-colorizer`.
+- Everything else lives in `~` (plasmoids in `~/.local/share`, presets in `~/.config/panel-colorizer`,
+  icons in this repo), which pacman never touches.
+
 ## 2026-12-09: Greeting, grey logo, right panel no longer floats
 
 - New `greeting/` plasmoid (`local.greeting`) swapped in for `org.kde.windowtitle` (applet 5).
