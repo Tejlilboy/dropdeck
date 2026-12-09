@@ -124,15 +124,20 @@ Window {
                 Layout.fillWidth: true
                 spacing: Units.largeSpacing
 
+                // Fixed line heights: Segoe's line box is taller than Inter's and would squeeze the tabs.
                 ColumnLayout {
                     spacing: 0
                     Text {
+                        Layout.preferredHeight: 33
+                        verticalAlignment: Text.AlignVCenter
                         text: Qt.formatTime(clockHub.now, Qt.locale().timeFormat(Locale.ShortFormat))
                         color: Mocha.text
                         font.pixelSize: 28
                         font.bold: true
                     }
                     Text {
+                        Layout.preferredHeight: 15
+                        verticalAlignment: Text.AlignVCenter
                         text: Qt.formatDate(clockHub.today, "dddd, MMMM d")
                         color: Mocha.mauve
                         font.pixelSize: 13

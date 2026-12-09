@@ -20,8 +20,13 @@ Entries for the Windows port are prefixed **[Windows]**.
 - This PC differs from the laptop: AMD RX 7800 XT (no nvidia-smi, no temperatures), wired
   Ethernet, no battery. System tab shows CPU, GPU, **VRAM** (new), RAM; Wi-Fi/Battery pills only
   when present.
-- Verified without Qt: holidays, GPU counters, `gh` via WSL (2.6 s), WSL clone scan.
-  **Not yet run**: needs a regular Windows Python with PySide6 + psutil (only MSYS2 Python here).
+- Python: only MSYS2's existed, so installed **uv** (user approved) and made a CPython 3.12 venv
+  with PySide6 6.12 + psutil at `%LOCALAPPDATA%\clocksheet\venv`.
+- Verified with screenshots: pill at top-center, all three tabs match the Linux reference.
+  Header text heights are pinned because Segoe UI's taller line box cut off the 5th repo row.
+  GPU showed ~75% at "idle": real, AMDRSServ (Radeon Software) keeps the video encoder busy.
+- Not verified by me (needs real input): Win+Alt+C, clicking the pill, Esc/focus-loss close,
+  arrow keys, Push button.
 - Open: moon phases/solstices on the calendar (Linux had them via Plasma's astronomical plugin);
   autostart via `shell:startup`.
 
