@@ -126,13 +126,13 @@ Item {
             Kirigami.Icon {
                 source: act.iconName
                 isMask: true
-                color: act.containsMouse ? Mocha.mauve : Mocha.subtext0
+                color: act.containsMouse ? Mocha.accent : Mocha.subtext0
                 Layout.preferredWidth: 13
                 Layout.preferredHeight: 13
             }
             Text {
                 text: act.text
-                color: act.containsMouse ? Mocha.mauve : Mocha.subtext1
+                color: act.containsMouse ? Mocha.accent : Mocha.subtext1
                 font.family: Kirigami.Theme.defaultFont.family
                 font.pixelSize: 11
                 font.bold: true
@@ -196,7 +196,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: repoRow.modelData.name
-                            color: repoRow.isSel ? Mocha.mauve : Mocha.text
+                            color: repoRow.isSel ? Mocha.accent : Mocha.text
                             font.family: Kirigami.Theme.defaultFont.family
                             font.pixelSize: 13
                             font.bold: true
@@ -273,7 +273,7 @@ Item {
                     spacing: 8
                     Text {
                         text: gh.repo ? gh.repo.name : "—"
-                        color: Mocha.mauve
+                        color: Mocha.accent
                         font.family: Kirigami.Theme.defaultFont.family
                         font.pixelSize: 13
                         font.bold: true
@@ -327,7 +327,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: commitRow.modelData.messageHeadline
-                                color: commitRow.containsMouse ? Mocha.mauve : Mocha.subtext1
+                                color: commitRow.containsMouse ? Mocha.accent : Mocha.subtext1
                                 font.family: Kirigami.Theme.defaultFont.family
                                 font.pixelSize: 12
                                 elide: Text.ElideRight

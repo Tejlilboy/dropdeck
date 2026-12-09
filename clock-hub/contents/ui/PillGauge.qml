@@ -12,7 +12,7 @@ ColumnLayout {
     property string iconName
     property string subText
     property real fraction: 0 // 0..1
-    property color accent: Mocha.mauve
+    property color accent: Mocha.accent
     property bool highIsGood: false // battery/signal: warn when LOW instead of high
 
     // Animated copy of fraction that drives the drawing.

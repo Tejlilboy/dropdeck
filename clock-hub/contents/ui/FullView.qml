@@ -55,7 +55,7 @@ Item {
                 spacing: 0
                 PlasmaComponents3.Label {
                     text: Qt.formatDate(full.hub.today, "dddd")
-                    color: Mocha.mauve
+                    color: Mocha.accent
                     font.bold: true
                     font.pixelSize: Kirigami.Units.gridUnit * 1.1
                 }

@@ -33,7 +33,7 @@ ColumnLayout {
         if (ev.eventColor && ev.eventColor.length > 0) {
             return ev.eventColor;
         }
-        return [Mocha.mauve, Mocha.peach, Mocha.teal, Mocha.pink][i % 4];
+        return [Mocha.accent, Mocha.peach, Mocha.teal, Mocha.pink][i % 4];
     }
 
     PlasmaCalendar.EventPluginsManager {
@@ -207,12 +207,12 @@ ColumnLayout {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: Math.min(width, height) * 0.3
-                                    color: cell.isToday ? Mocha.mauve
+                                    color: cell.isToday ? Mocha.accent
                                          : cell.isSelected ? Mocha.surface0
                                          : cell.containsMouse ? Qt.rgba(0.27, 0.28, 0.35, 0.55)
                                          : "transparent"
                                     border.width: cell.isSelected && !cell.isToday ? 1.5 : 0
-                                    border.color: Mocha.mauve
+                                    border.color: Mocha.accent
                                     Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
                                 }
 
@@ -282,7 +282,7 @@ ColumnLayout {
                     text: calTab.sameDay(calTab.selectedDate, calTab.hub.today)
                           ? "Today"
                           : Qt.formatDate(calTab.selectedDate, "dddd, MMMM d")
-                    color: Mocha.mauve
+                    color: Mocha.accent
                     font.bold: true
                 }
                 PlasmaComponents3.Label {

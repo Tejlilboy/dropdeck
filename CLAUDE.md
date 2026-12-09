@@ -9,7 +9,7 @@ to `LOG.md` (what changed + why), run `./widget-check.sh --now`, and commit.
 ## System
 
 Garuda Linux, KDE Plasma 6.8, **Wayland**, Qt 6.12, PySide6 (system package). Look-and-feel
-"Mokka" = Catppuccin Mocha with mauve accent. Laptop: NVIDIA RTX 2060 (`gpu/gpu0`) + Intel UHD
+"Mokka" = Catppuccin Mocha; KDE accent set to grey `#a6adc8` (was mauve). Laptop: NVIDIA RTX 2060 (`gpu/gpu0`) + Intel UHD
 (`gpu/gpu1`), Wi-Fi `wlp0s20f3`, has a battery. Single top panel; no bottom panel.
 
 ## Pieces (see README.md for install locations)
@@ -36,7 +36,9 @@ Garuda Linux, KDE Plasma 6.8, **Wayland**, Qt 6.12, PySide6 (system package). Lo
 
 ## Design rules the user wants
 
-- Catppuccin Mocha colors from `mocha.js` only. Load colors: accent, then peach >65%, then red >85%
+- Catppuccin Mocha colors from `mocha.js` only. UI accent = `Mocha.accent` (currently grey
+  `subtext0 #a6adc8`; was mauve until 2026-12-09). Never use `Mocha.mauve` directly.
+  Load colors: accent, then peach >65%, then red >85%
   (`loadColor`); for battery/signal, invert (`levelColor`).
 - Rounded shapes; **outer corners concentric with inner ones** (outer radius = inner radius + padding).
 - Sheets are **grounded** to a screen edge, with meniscus "water tension" flares into the edge.

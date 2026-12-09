@@ -191,7 +191,7 @@ Window {
                     }
                     Text {
                         text: Qt.formatDate(clockHub.today, "dddd, MMMM d")
-                        color: Mocha.mauve
+                        color: Mocha.accent
                         font.family: Kirigami.Theme.defaultFont.family
                         font.pixelSize: 13
                         font.bold: true

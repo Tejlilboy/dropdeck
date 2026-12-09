@@ -3,6 +3,19 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: Purple accent → grey
+
+- System: `plasma-apply-colorscheme --accent-color "#a6adc8"` (Catppuccin subtext0), plus the
+  visited-link color in every color group set to the same grey. Backup: `~/.config/kdeglobals.bak-accent`.
+  Panel clock pill, selections, both Panel Colorizer instances (they use the system highlight)
+  follow automatically.
+- Code: new `Mocha.accent` in `mocha.js` (both copies); every `Mocha.mauve` use now points at it
+  (tabs, today, selection, focus rings, CPU pill, search highlight, event dots…).
+- Reference screenshots in `docs/screenshots/` retaken in grey; porting doc updated.
+- Still purple, not theme-controlled: the "TL" user avatar (KDE derives an initials avatar color
+  from the name; setting a profile picture replaces it). Dock auto-hides; its outline uses the
+  system highlight so should be grey, but wasn't visually confirmed.
+
 ## 2026-12-09: Handoff notes for a Windows port
 
 - User will clone this repo on their Windows PC, where a separate Claude session builds a

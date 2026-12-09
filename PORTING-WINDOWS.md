@@ -48,7 +48,8 @@ Colorizer tweaks. Reference look: `docs/screenshots/clock-sheet-{calendar,system
 
 Colors: Catppuccin **Mocha**, copy `clock-hub/contents/ui/mocha.js` (all hex values are there).
 Sheet background `mantle #181825`, cards `base #1e1e2e` with `surface0 #313244` 1px border,
-outline `surface1 #45475a`, text `text #cdd6f4`, accent `mauve #cba6f7`.
+outline `surface1 #45475a`, text `text #cdd6f4`, **accent = grey `subtext0 #a6adc8`**
+(`Mocha.accent`; the user switched from mauve to grey, so wherever this doc says "mauve", use the accent).
 Load colors: accent → peach `#fab387` above 65% → red `#f38ba8` above 85%. For battery and
 signal it's inverted: peach below 30%, red below 15%.
 
