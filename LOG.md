@@ -3,6 +3,14 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Fix flicker when the sheet opens
+
+- User saw a quick up/down flicker before the slide-down. Two causes: the first frame after
+  `show()` drew the content at its resting position before the animation moved it up, and
+  Windows re-shows a hidden window with its last frame (the fully open sheet). Now `open()`
+  puts the content above the edge before `show()`, and `close()` hides the content, waits
+  60 ms so an empty frame is presented, then hides the window.
+
 ## 2026-12-09: [Windows] Own calendar events with Windows reminders
 
 - Click the events card (or its +), or double-click a day, to add an event: title, all-day or
