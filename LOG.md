@@ -1,6 +1,14 @@
 # Change log
 
 Newest first. Each entry: what changed, why, and anything left open.
+Entries for the Windows port are prefixed **[Windows]**.
+
+## 2026-12-09: Handoff notes for a Windows port
+
+- User will clone this repo on their Windows PC, where a separate Claude session builds a
+  Windows version of the clock sheet (top bar). Added `PORTING-WINDOWS.md` (scope, behaviour and
+  visual spec, Linux→Windows mapping, reusable vs. Linux-only code, questions to ask the user)
+  and reference screenshots in `docs/screenshots/`. `CLAUDE.md` now points Windows sessions there.
 
 ## 2026-12-09: GitHub tab reworked (heatmap removed)
 

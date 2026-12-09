@@ -1,5 +1,8 @@
 # Desktop customizations: notes for Claude
 
+> **On Windows?** Read `PORTING-WINDOWS.md` first. Most of this file is Linux/KDE-specific;
+> only the design rules, repo rules and `LOG.md` workflow apply there.
+
 **At the start of every session: read `LOG.md`.** After making any change: add a dated entry
 to `LOG.md` (what changed + why), run `./widget-check.sh --now`, and commit.
 
