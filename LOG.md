@@ -3,6 +3,19 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: Mauve removed everywhere (grey Mokka themes)
+
+- `theme/greyify.py` copies each garuda-mokka theme into `~` under a new name and recolours purples
+  (exact Catppuccin mauves -> subtext0/overlay1, any other violet -> same lightness in Mocha blue-grey;
+  SVG, SVGZ, CSS, INI colour triples, PNG pixels). Then applies: Plasma theme `Mokka-Grey`, Kvantum
+  `MokkaGrey`, colour scheme `MokkaGrey`, window borders `CatppuccinMocha-Grey` (also the top bar
+  window-buttons applet), GTK `Catppuccin-Grey-Dark`, cursor `catppuccin-mocha-light-cursors`.
+- Left alone on purpose: pinks, `#ff00ff` SVG layout markers, Konsole's ANSI magenta.
+- Icons: Tela-circle-dracula has purple folders. Needs `sudo pacman -S tela-circle-icon-theme-grey`
+  (official repo), then re-run the script; it switches to `Tela-circle-grey-dark` when present.
+- Backups of the previous settings: `~/.config/theme-backup-before-grey/`.
+- Health check warns if any of these themes stops being selected (e.g. Mokka global theme re-applied).
+
 ## 2026-12-09: Update-proofing pass for today's changes
 
 - `widget-check.sh` now also checks: grey accent still in `[Colors:Selection]` (a colour-scheme re-apply

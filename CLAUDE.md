@@ -17,6 +17,9 @@ Garuda Linux, KDE Plasma 6.8, **Wayland**, Qt 6.12, PySide6 (system package). Lo
 - `greeting/`: Plasma widget (`local.greeting`) replacing the Window Title widget (applet 5, top-left).
   Shows the focused app's name; on the empty desktop shows a time-of-day greeting with the first name.
 - `icons/garuda-grey.svg`: launcher (Kickoff, applet 3) icon, referenced by absolute path. Do not move it.
+- `theme/greyify.py`: copies the garuda-mokka themes into `~` under grey names (Mokka-Grey, MokkaGrey,
+  CatppuccinMocha-Grey, Catppuccin-Grey-Dark), recolours every purple to Mocha grey, and applies them.
+  Never edit `/usr/share` themes; change the script and re-run it.
 - `clock-hub/`: Plasma widget (`local.clockhub`) replacing the Digital Clock in the top panel
   (applet id 8, containment 2). Its click calls `local.searchbar.toggleClock` over D-Bus; if that
   returns anything but `true`, it opens its own built-in popup as a fallback.

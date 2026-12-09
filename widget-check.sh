@@ -58,6 +58,20 @@ grep -A2 '^\[PlasmaViews\]\[Panel 33\]$' "$HOME/.config/plasmashellrc" | grep -q
 grep -q '"top": 2' "$RAISED" 2>/dev/null \
     || problems+=("'Mokka Top Panel Raised' preset lost its 2px raise.")
 
+# ── Grey copies of the Mokka themes still selected (theme/greyify.py) ───────
+FIX="python3 ~/Documents/projects/theme/greyify.py"
+grey_ok=1
+[[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == "Mokka-Grey" ]] || grey_ok=0
+[[ "$(kreadconfig6 --group General --key ColorScheme)" == "MokkaGrey" ]] || grey_ok=0
+[[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)" == "__aurorae__svg__CatppuccinMocha-Grey" ]] || grey_ok=0
+grep -q '^theme=MokkaGrey$' "$HOME/.config/Kvantum/kvantum.kvconfig" 2>/dev/null || grey_ok=0
+grep -q '^gtk-theme-name=Catppuccin-Grey-Dark$' "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null || grey_ok=0
+for d in "$HOME/.local/share/plasma/desktoptheme/Mokka-Grey" "$HOME/.config/Kvantum/MokkaGrey" \
+         "$HOME/.local/share/aurorae/themes/CatppuccinMocha-Grey" "$HOME/.themes/Catppuccin-Grey-Dark"; do
+    [[ -d "$d" ]] || grey_ok=0
+done
+((grey_ok)) || problems+=("Some themes switched back to purple Mokka (global theme re-applied?). Fix: $FIX")
+
 # ── Packages these depend on, kept from being removed as orphans ─────────────
 for pkg in pyside6 plasma6-applets-panel-colorizer; do
     pacman -Qi "$pkg" 2>/dev/null | grep -q '^Install Reason *: Explicitly' \
