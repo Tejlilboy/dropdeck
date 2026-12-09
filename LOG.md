@@ -11,7 +11,7 @@ Entries for the Windows port are prefixed **[Windows]**.
 - Why the package check: pyside6 was only pulled in by FreeCAD, and Panel Colorizer only by `garuda-mokka`.
   Removing FreeCAD or Garuda dropping the dependency would make them orphans, and an orphan cleanup
   would delete them, killing the search bar/clock sheet or the panel styling.
-  Fix (needs the user's password): `sudo pacman -D --asexplicit pyside6 plasma6-applets-panel-colorizer`.
+  Fixed: the user ran `sudo pacman -D --asexplicit pyside6 plasma6-applets-panel-colorizer`; check passes.
 - Everything else lives in `~` (plasmoids in `~/.local/share`, presets in `~/.config/panel-colorizer`,
   icons in this repo), which pacman never touches.
 
