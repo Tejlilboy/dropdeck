@@ -3,6 +3,15 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Installer build (exe), start with Windows setting
+
+- `windows/packaging/`: `build.ps1` (PyInstaller one-folder ClockSheet.exe, ~153 MB unpacked, then
+  Inno Setup), `installer.iss` (per-user, no admin, Start menu, optional autostart, uninstaller
+  that removes settings/toast id and asks about events), `make_icon.py` (generates the .ico).
+- App: `APP_VERSION` 0.1.0; paths work when frozen; `--autostart on|off` CLI and a Start with
+  Windows switch in settings (same "Clock sheet" logon task as install.ps1). Version shown in settings.
+- Not published anywhere: no GitHub release yet; repo stays private.
+
 ## 2026-12-09: [Windows] Settings panel, colour themes, cleanup
 
 - Gear next to the tabs opens a settings overlay (`SettingsPanel.qml`): hotkey (modifier chips

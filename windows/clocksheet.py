@@ -27,7 +27,9 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-HERE = Path(__file__).resolve().parent
+APP_VERSION = "0.1.0"
+FROZEN = getattr(sys, "frozen", False)  # running as the installed ClockSheet.exe (PyInstaller)
+HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "clocksheet"
 STATUS_FILE = DATA_DIR / "status.txt"  # "OK", or the problems seen at startup
 GITHUB_CACHE = DATA_DIR / "github.json"
@@ -378,6 +380,7 @@ class AppSettings(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._s = QSettings()
+        self._autostart: bool | None = None
         if self._s.value("showGitHub") is None:
             self._s.setValue("showGitHub", gh_available())
 
@@ -397,6 +400,23 @@ class AppSettings(QObject):
     showGitHub = Property(bool, lambda self: self._bool("showGitHub", False),
                           lambda self, v: self._put("showGitHub", bool(v)), notify=changed)
     countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
+    version = Property(str, lambda self: APP_VERSION, constant=True)
+
+    def _get_autostart(self) -> bool:
+        if self._autostart is None:  # schtasks takes ~0.1 s, so only ask once
+            self._autostart = autostart_enabled()
+        return self._autostart
+
+    def _set_autostart(self, on: bool) -> None:
+        self._autostart = bool(on)
+        self.changed.emit()
+
+        def work():
+            self._autostart = autostart_enabled() if not set_autostart(bool(on)) else bool(on)
+            QTimer.singleShot(0, self, self.changed.emit)
+        threading.Thread(target=work, daemon=True).start()
+
+    startWithWindows = Property(bool, _get_autostart, _set_autostart, notify=changed)
 
     def store_hotkey(self, text: str) -> None:
         self._put("hotkey", text)
@@ -434,6 +454,45 @@ def show_toast(title: str, body: str) -> None:
     threading.Thread(target=lambda: subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
         env=env, capture_output=True, creationflags=NO_WINDOW, check=False), daemon=True).start()
+
+
+TASK_NAME = "Clock sheet"
+
+
+def launch_command() -> tuple[str, str]:
+    """What the logon task runs: the exe when installed, else pythonw + this script."""
+    if FROZEN:
+        return sys.executable, ""
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    return str(pyw if pyw.exists() else sys.executable), f'"{Path(__file__).resolve()}"'
+
+
+def autostart_enabled() -> bool:
+    return subprocess.run(["schtasks.exe", "/query", "/tn", TASK_NAME], capture_output=True,
+                          creationflags=NO_WINDOW, check=False).returncode == 0
+
+
+def set_autostart(on: bool) -> bool:
+    """Logon task (20 s delay, retries) rather than the Startup folder: it survives the app failing
+    to start while the GPU driver is still settling after login."""
+    exe, args = launch_command()
+    if on:
+        script = (
+            "$t = New-ScheduledTaskTrigger -AtLogOn -User \"$env:USERDOMAIN\\$env:USERNAME\"; $t.Delay = 'PT20S'; "
+            "$a = if ($env:CS_ARGS) { New-ScheduledTaskAction -Execute $env:CS_EXE -Argument $env:CS_ARGS "
+            "-WorkingDirectory (Split-Path $env:CS_EXE) } else { New-ScheduledTaskAction -Execute $env:CS_EXE "
+            "-WorkingDirectory (Split-Path $env:CS_EXE) }; "
+            "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable "
+            "-ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) "
+            "-MultipleInstances IgnoreNew; "
+            f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Trigger $t -Action $a -Settings $s -Force | Out-Null")
+    else:
+        script = f"Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false -ErrorAction SilentlyContinue"
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode()
+    r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                       env={**os.environ, "CS_EXE": exe, "CS_ARGS": args}, capture_output=True,
+                       creationflags=NO_WINDOW, check=False)
+    return r.returncode == 0 and autostart_enabled() == on
 
 
 def time_text(hhmm: str, use24h: bool) -> str:
@@ -968,6 +1027,9 @@ def main() -> int:
     app.setOrganizationName("local")  # settings (last tab) go to HKCU\Software\local\clocksheet
     app.setApplicationName("clocksheet")
     app.setQuitOnLastWindowClosed(False)
+
+    if sys.argv[1:2] == ["--autostart"]:  # used by the installer / uninstaller
+        return 0 if set_autostart(sys.argv[2:3] != ["off"]) else 1
 
     message = " ".join(a.lstrip("-") for a in sys.argv[1:])
     sock = QLocalSocket()

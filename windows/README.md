@@ -56,3 +56,17 @@ powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
 Startup problems are written to `%LOCALAPPDATA%\clocksheet\status.txt` ("OK" when fine).
 Fonts: drop `.ttf`/`.otf` files (e.g. Inter) into `windows/fonts/` to use them; otherwise
 Segoe UI Variable is used.
+
+## Installer (ClockSheet-Setup.exe)
+
+`packaging\build.ps1` freezes the app with PyInstaller (no Python needed on the target PC) and
+wraps it with Inno Setup 6 into `ClockSheet-Setup-<version>.exe`: per-user install to
+`%LOCALAPPDATA%\Programs\Clock Sheet` (no admin), Start menu entry, optional start with Windows
+(the same logon task; also switchable in settings), and an Apps & Features uninstaller that asks
+whether to keep your events. Bump `APP_VERSION` in `clocksheet.py` for a new version.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\packaging\build.ps1    # -ExeOnly skips the installer
+```
+
+Output goes to `%LOCALAPPDATA%\clocksheet-build\out`.

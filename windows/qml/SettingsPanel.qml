@@ -176,10 +176,21 @@ Rectangle {
                     text: "Needs the GitHub CLI (gh), signed in with \"gh auth login\"."
                 }
 
-                Chip {
+                Heading { text: "START WITH WINDOWS" }
+                RowLayout {
+                    spacing: 4
+                    Chip { text: "On"; selected: appSettings.startWithWindows; onClicked: appSettings.startWithWindows = true }
+                    Chip { text: "Off"; selected: !appSettings.startWithWindows; onClicked: appSettings.startWithWindows = false }
+                }
+
+                RowLayout {
                     Layout.topMargin: 6
-                    text: "Quit clock sheet"
-                    onClicked: panel.bridge.quit()
+                    spacing: 8
+                    Chip {
+                        text: "Quit clock sheet"
+                        onClicked: panel.bridge.quit()
+                    }
+                    Text { text: "v" + appSettings.version; color: theme.overlay0; font.pixelSize: 11 }
                 }
             }
 

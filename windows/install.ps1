@@ -13,7 +13,7 @@ if (Test-Path "$app\clocksheet.py") {
     & "$root\venv\Scripts\python.exe" "$app\clocksheet.py" --quit
     Start-Sleep -Milliseconds 800
 }
-robocopy $PSScriptRoot $app /MIR /XD __pycache__ /XF install.ps1 uninstall.ps1 README.md requirements.txt /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $PSScriptRoot $app /MIR /XD __pycache__ packaging /XF install.ps1 uninstall.ps1 README.md requirements.txt /NFL /NDL /NJH /NJS /NP | Out-Null
 Start-Process $pyw -ArgumentList "`"$app\clocksheet.py`""
 
 if ($Startup) {
