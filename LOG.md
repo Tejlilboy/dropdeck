@@ -3,6 +3,16 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: Greeting, grey logo, right panel no longer floats
+
+- New `greeting/` plasmoid (`local.greeting`) swapped in for `org.kde.windowtitle` (applet 5).
+  Focused app → its name (as before); empty desktop → "● Good morning/afternoon/evening/night, Tej"
+  instead of the static "Mokka KDE 🌿". Name comes from KUser full name.
+- Kickoff icon → `icons/garuda-grey.svg` (Tela logo with the rainbow mapped to overlay2/subtext0/subtext1).
+- Right vertical panel (Panel 33): `floating=0`, so no gap from the screen edge on the empty desktop.
+- Backups: `~/.config/plasma-org.kde.plasma.desktop-appletsrc.bak-greeting`, `~/.config/plasmashellrc.bak-float`.
+- `widget-check.sh` now also checks the greeting widget and grey logo are still in place.
+
 ## 2026-12-09: Purple accent → grey
 
 - System: `plasma-apply-colorscheme --accent-color "#a6adc8"` (Catppuccin subtext0), plus the

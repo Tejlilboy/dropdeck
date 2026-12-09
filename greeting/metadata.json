@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Id": "local.greeting",
+        "Name": "Greeting",
+        "Description": "Shows the focused app's name, or a time-of-day greeting on the empty desktop",
+        "Icon": "user-identity",
+        "Category": "Windows and Tasks",
+        "Version": "1.0",
+        "License": "GPL-2.0+",
+        "Authors": [ { "Name": "You" } ]
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

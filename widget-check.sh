@@ -49,10 +49,14 @@ grep -q 'Mokka Carbon No Border' "$HOME/.config/plasma-org.kde.plasma.desktop-ap
 if ! grep -q '^plugin=local.clockhub$' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"; then
     problems+=("Clock Hub is no longer in the panel.")
 fi
+grep -q '^plugin=local.greeting$' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" \
+    || problems+=("Greeting widget is no longer in the top-left of the panel.")
+grep -q 'garuda-grey.svg' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" \
+    || problems+=("App launcher no longer uses the grey Garuda logo.")
 if pid=$(pgrep -xo plasmashell); then
     since=$(date -d "$(ps -o lstart= -p "$pid")" '+%F %T')
     err=$(journalctl --user --since "$since" -o cat --no-pager 2>/dev/null \
-          | grep -m 2 -iE 'clockhub.*(error|unavailable|TypeError|ReferenceError|is not a type|not installed)')
+          | grep -m 2 -iE '(clockhub|greeting).*(error|unavailable|TypeError|ReferenceError|is not a type|not installed)')
     [[ -n "$err" ]] && problems+=("Clock Hub error: ${err:0:300}")
 fi
 
