@@ -8,8 +8,8 @@ Newest first. Each entry: what changed, why, and anything left open.
   `widget-check.sh`, `searchbar/searchbar.py`, and both autostart entries
   (`~/.config/autostart/local.searchbar.desktop`, `local.widget-check.desktop`).
 - Verified: search bar restarted from the new path, status OK, `widget-check.sh --now` passes.
-- Pending: push to a private GitHub repo (`kde-desktop-widgets`). Needs the user to run
-  `sudo pacman -S github-cli` and `gh auth login` first (no gh, no SSH key on this machine).
+- Pushed to a **private** GitHub repo: https://github.com/Tejlilboy/kde-desktop-widgets
+  (gh CLI, HTTPS, logged in as Tejlilboy; visibility verified PRIVATE). Must stay private.
 
 ## 2026-12-09: Initial build (one long session)
 
@@ -56,5 +56,4 @@ Newest first. Each entry: what changed, why, and anything left open.
 - GPU pill: switch to Intel, show the busier GPU, or show two pills.
 - Wi-Fi pill alternatives: throughput or link speed.
 - Bring back the CPU history graph (thin strip or its own tab).
-- Push to a private GitHub repo for an off-machine backup.
 - Search bar: size/position tweaks, web search, "Recent files" behaviour.

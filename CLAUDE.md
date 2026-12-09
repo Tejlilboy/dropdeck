@@ -32,7 +32,8 @@ Garuda Linux, KDE Plasma 6.8, **Wayland**, Qt 6.12, PySide6 (system package). Lo
 - Rounded shapes; **outer corners concentric with inner ones** (outer radius = inner radius + padding).
 - Sheets are **grounded** to a screen edge, with meniscus "water tension" flares into the edge.
 - Keep it simple; don't over-engineer. Verify visually with screenshots before reporting.
-- Repo is private/local only; don't add remotes or push unless asked.
+- Remote `origin` = https://github.com/Tejlilboy/kde-desktop-widgets. It **must stay private**:
+  never change its visibility, never add another remote. Push only when the user asks.
 
 ## How to apply and test changes
 
