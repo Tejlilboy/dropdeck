@@ -60,6 +60,12 @@ Window {
 
     function open(tab) {
         if (tab >= 0 && tab < tabs.count) tabs.currentIndex = tab;
+        // Start above the edge before the window maps, or its first frame shows the resting position.
+        reveal.stop();
+        hiding = false;
+        slide.y = -win.height;
+        sheet.opacity = 0.4;
+        sheet.visible = true;
         show();
         tick();
         raise();
@@ -67,11 +73,26 @@ Window {
         sheet.forceActiveFocus();
         reveal.restart();
     }
+    // Windows re-shows a window with its last frame, so draw an empty one before hiding;
+    // otherwise the next open flashes the old, fully open sheet.
+    property bool hiding: false
     function close() {
+        if (!visible || hiding) return;
         wasActive = false;
         minuteTimer.stop();
-        hide();
-        closed();
+        hiding = true;
+        sheet.visible = false;
+        hideLater.restart(); // a few frames, so the empty one is on screen before the window hides
+    }
+    Timer {
+        id: hideLater
+        interval: 60
+        onTriggered: {
+            if (!win.hiding) return;
+            win.hiding = false;
+            win.hide();
+            win.closed();
+        }
     }
     function cycle(step) {
         tabs.currentIndex = (tabs.currentIndex + step + tabs.count) % tabs.count;
@@ -90,7 +111,7 @@ Window {
         width: win.width
         height: win.height
         focus: true
-        transform: Translate { id: slide; y: 0 }
+        transform: Translate { id: slide; y: -win.height }
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) win.close();
