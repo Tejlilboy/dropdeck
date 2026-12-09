@@ -3,6 +3,28 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] First cut of the clock sheet port (`windows/`)
+
+- Cloned into WSL (`~/Documents/projects/kde-desktop-widgets`); runs with Windows Python from
+  `\\wsl.localhost\Ubuntu\...`. User's answers: hotkey **Win+Alt+C**; a clock pill at the
+  top-center of the desktop that goes away under fullscreen/maximized apps (hotkey still opens
+  the sheet over everything); taskbar at the bottom (auto-hide); **US** holidays.
+- `windows/clocksheet.py` (PySide6, no Kirigami/Plasma): RegisterHotKey, single instance via
+  QLocalServer (`--toggle/--open N/--close/--quit`), foreground-window poll that hides the pill,
+  Stats (psutil + PDH performance counters for AMD GPU usage/VRAM), US holidays computed in
+  Python, GitHub class from `searchbar.py` with `gh` run inside WSL when not on Windows and local
+  clones scanned in both `%USERPROFILE%` and the WSL home.
+- `windows/qml/`: ports of the shared components with plain QtQuick; `Icon.qml` draws Lucide
+  line icons from inline SVG; `GroundedShape.qml` is the meniscus shape shared by the sheet and
+  the pill; `CalendarTab.qml` rewritten without the Plasma calendar backend.
+- This PC differs from the laptop: AMD RX 7800 XT (no nvidia-smi, no temperatures), wired
+  Ethernet, no battery. System tab shows CPU, GPU, **VRAM** (new), RAM; Wi-Fi/Battery pills only
+  when present.
+- Verified without Qt: holidays, GPU counters, `gh` via WSL (2.6 s), WSL clone scan.
+  **Not yet run**: needs a regular Windows Python with PySide6 + psutil (only MSYS2 Python here).
+- Open: moon phases/solstices on the calendar (Linux had them via Plasma's astronomical plugin);
+  autostart via `shell:startup`.
+
 ## 2026-12-09: Handoff notes for a Windows port
 
 - User will clone this repo on their Windows PC, where a separate Claude session builds a

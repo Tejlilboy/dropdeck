@@ -1,0 +1,648 @@
+"""Clock sheet for Windows 11: the Catppuccin Mocha panel that drops from the top screen edge.
+
+Open/close: Win+Alt+C, or click the clock pill at the top-center of the desktop.
+The pill hides while the active window covers it (maximized/fullscreen apps).
+From a shell, while it runs:  pythonw clocksheet.py --toggle | --open <tab> | --close | --quit
+"""
+import ctypes
+import ctypes.wintypes as wt
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import winreg
+from pathlib import Path
+
+import psutil
+from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Property, QRect, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtQml import QQmlApplicationEngine
+
+HERE = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "clocksheet"
+STATUS_FILE = DATA_DIR / "status.txt"  # "OK", or the problems seen at startup
+GITHUB_CACHE = DATA_DIR / "github.json"
+SERVER_NAME = "local.clocksheet"
+NO_WINDOW = subprocess.CREATE_NO_WINDOW  # pythonw would otherwise flash a console per git/wsl call
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+dwmapi = ctypes.WinDLL("dwmapi")
+
+# ── Global hotkey: Win+Alt+C ─────────────────────────────────────────────────
+WM_HOTKEY = 0x0312
+MOD_ALT, MOD_WIN, MOD_NOREPEAT = 0x0001, 0x0008, 0x4000
+HOTKEY_ID = 0xC10C
+HOTKEY = (MOD_WIN | MOD_ALT | MOD_NOREPEAT, ord("C"))
+
+
+class HotkeyFilter(QAbstractNativeEventFilter):
+    def __init__(self, callback):
+        super().__init__()
+        self._callback = callback
+
+    def nativeEventFilter(self, _event_type, message):
+        msg = wt.MSG.from_address(int(message))
+        if msg.message == WM_HOTKEY and msg.wParam == HOTKEY_ID:
+            self._callback()
+            return True, 0
+        return False, 0
+
+
+# ── Performance counters (GPU usage / VRAM; psutil has neither) ──────────────
+class PdhValue(ctypes.Structure):
+    _fields_ = [("status", wt.DWORD), ("value", ctypes.c_double)]
+
+
+class PdhItem(ctypes.Structure):
+    _fields_ = [("name", wt.LPWSTR), ("value", PdhValue)]
+
+
+class Pdh:
+    FMT = 0x0200 | 0x1000 | 0x8000  # double | no scale | no cap at 100
+    MORE_DATA = 0x800007D2
+
+    def __init__(self, counters: dict[str, str]):
+        self._dll = ctypes.WinDLL("pdh")
+        for f in ("PdhOpenQueryW", "PdhAddEnglishCounterW", "PdhCollectQueryData", "PdhGetFormattedCounterArrayW"):
+            getattr(self._dll, f).restype = ctypes.c_uint32
+        self._query = ctypes.c_void_p()
+        self._dll.PdhOpenQueryW(None, None, ctypes.byref(self._query))
+        self._counters = {}
+        for key, path in counters.items():
+            handle = ctypes.c_void_p()
+            if self._dll.PdhAddEnglishCounterW(self._query, path, None, ctypes.byref(handle)) == 0:
+                self._counters[key] = handle
+        self.collect()
+
+    def collect(self) -> None:
+        self._dll.PdhCollectQueryData(self._query)
+
+    def values(self, key: str) -> dict[str, float]:
+        handle = self._counters.get(key)
+        if handle is None:
+            return {}
+        size, count = wt.DWORD(0), wt.DWORD(0)
+        get = self._dll.PdhGetFormattedCounterArrayW
+        if get(handle, self.FMT, ctypes.byref(size), ctypes.byref(count), None) != self.MORE_DATA:
+            return {}
+        buf = ctypes.create_string_buffer(size.value)
+        if get(handle, self.FMT, ctypes.byref(size), ctypes.byref(count), buf) != 0:
+            return {}
+        items = ctypes.cast(buf, ctypes.POINTER(PdhItem))
+        return {items[i].name: items[i].value.value for i in range(count.value) if items[i].value.status <= 1}
+
+
+LUID_RE = re.compile(r"luid_(0x[0-9a-f]+_0x[0-9a-f]+)", re.I)
+ENGINE_RE = re.compile(r"engtype_(.*)$", re.I)
+
+
+def gpu_adapter_info() -> tuple[str, int]:
+    """Name and VRAM bytes of the adapter with the most dedicated memory (the discrete GPU)."""
+    best = ("GPU", 0)
+    key_path = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path) as cls:
+            for i in range(winreg.QueryInfoKey(cls)[0]):
+                try:
+                    with winreg.OpenKey(cls, winreg.EnumKey(cls, i)) as sub:
+                        size = winreg.QueryValueEx(sub, "HardwareInformation.qwMemorySize")[0]
+                        name = winreg.QueryValueEx(sub, "DriverDesc")[0]
+                except OSError:
+                    continue
+                if isinstance(size, bytes):
+                    size = int.from_bytes(size, "little")
+                if size > best[1]:
+                    best = (name, size)
+    except OSError:
+        pass
+    name = re.sub(r"^(AMD|NVIDIA|Intel\(R\))\s+(Radeon|GeForce)?\s*", "", best[0]).strip() or best[0]
+    return name, best[1]
+
+
+def fmt_bytes(n: float, rate: bool = False) -> str:
+    units = ["B", "KiB", "MiB", "GiB", "TiB"]
+    i = 0
+    while n >= 1024 and i < len(units) - 1:
+        n /= 1024
+        i += 1
+    return (f"{n:.0f}" if i == 0 else f"{n:.1f}") + " " + units[i] + ("/s" if rate else "")
+
+
+def fmt_uptime(seconds: float) -> str:
+    s = int(seconds)
+    days, s = divmod(s, 86400)
+    h, s = divmod(s, 3600)
+    m, s = divmod(s, 60)
+    return (f"{days}d " if days else "") + f"{h}:{m:02}:{s:02}"
+
+
+def wifi_status() -> dict | None:
+    try:
+        out = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True, text=True,
+                             timeout=3, creationflags=NO_WINDOW).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    ssid = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.M)
+    signal = re.search(r"^\s*Signal\s*:\s*(\d+)%", out, re.M)
+    if not signal:
+        return None
+    return {"signal": int(signal.group(1)), "ssid": ssid.group(1).strip() if ssid else "Disconnected"}
+
+
+class Stats(QObject):
+    """Samples once a second, only while the System tab is visible."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._data: dict = {}
+        self._timer = QTimer(self, interval=1000)
+        self._timer.timeout.connect(self._tick)
+        self._pdh: Pdh | None = None
+        self._gpu_luid: str | None = None
+        self._gpu_name, self._vram_total = gpu_adapter_info()
+        self._net: tuple[float, int, int] | None = None
+        self._wifi: dict | None = None
+        self._wifi_checked = 0.0
+
+    def _get_data(self) -> dict:
+        return self._data
+
+    data = Property("QVariantMap", _get_data, notify=changed)
+
+    @Slot(bool)
+    def setActive(self, on: bool) -> None:
+        if not on:
+            self._timer.stop()
+            return
+        if self._timer.isActive():
+            return
+        if self._pdh is None:
+            self._pdh = Pdh({
+                "engine": r"\GPU Engine(*)\Utilization Percentage",
+                "vram": r"\GPU Adapter Memory(*)\Dedicated Usage",
+            })
+        psutil.cpu_percent(None)
+        self._net = None
+        self._tick()
+        self._timer.start()
+
+    def _gpu(self) -> tuple[float, float]:
+        self._pdh.collect()
+        vram = {}
+        for name, v in self._pdh.values("vram").items():
+            if m := LUID_RE.search(name):
+                vram[m.group(1).lower()] = vram.get(m.group(1).lower(), 0) + v
+        if not vram:
+            return 0, 0
+        if self._gpu_luid not in vram:
+            self._gpu_luid = max(vram, key=vram.get)
+        engines: dict[str, float] = {}
+        for name, v in self._pdh.values("engine").items():
+            if self._gpu_luid in name.lower():
+                kind = m.group(1) if (m := ENGINE_RE.search(name)) else name
+                engines[kind] = engines.get(kind, 0) + v
+        # Like Task Manager: the busiest engine type (3D, copy, video decode, ...)
+        return min(100.0, max(engines.values(), default=0)), vram[self._gpu_luid]
+
+    def _tick(self) -> None:
+        gpu, vram_used = self._gpu()
+        mem = psutil.virtual_memory()
+        swap = psutil.swap_memory()
+
+        used = total = 0
+        for part in psutil.disk_partitions(all=False):
+            if "fixed" in part.opts:
+                try:
+                    usage = psutil.disk_usage(part.mountpoint)
+                except OSError:
+                    continue
+                used, total = used + usage.used, total + usage.total
+
+        now = time.monotonic()
+        rx = tx = 0
+        for nic, c in psutil.net_io_counters(pernic=True).items():
+            if not nic.startswith(("Loopback", "vEthernet")):
+                rx, tx = rx + c.bytes_recv, tx + c.bytes_sent
+        down = up = 0.0
+        if self._net:
+            t0, rx0, tx0 = self._net
+            down, up = max(0, rx - rx0) / (now - t0), max(0, tx - tx0) / (now - t0)
+        self._net = (now, rx, tx)
+
+        if now - self._wifi_checked > 5:
+            self._wifi, self._wifi_checked = wifi_status(), now
+        battery = psutil.sensors_battery()
+
+        self._data = {
+            "cpu": psutil.cpu_percent(None),
+            "gpu": gpu,
+            "gpuName": self._gpu_name,
+            "vramFraction": vram_used / self._vram_total if self._vram_total else 0,
+            "vramText": f"{vram_used / 2**30:.1f} / {self._vram_total / 2**30:.1f} GiB",
+            "ram": mem.percent,
+            "ramText": f"{fmt_bytes(mem.used)} / {fmt_bytes(mem.total)}",
+            "swap": swap.percent,
+            "diskFraction": used / total if total else 0,
+            "diskText": f"{fmt_bytes(used)} / {fmt_bytes(total)}",
+            "netText": f"↓ {fmt_bytes(down, True)}  ↑ {fmt_bytes(up, True)}",
+            "uptime": fmt_uptime(time.time() - psutil.boot_time()),
+            "hasWifi": self._wifi is not None,
+            "wifi": self._wifi["signal"] if self._wifi else 0,
+            "wifiName": self._wifi["ssid"] if self._wifi else "",
+            "hasBattery": battery is not None,
+            "battery": battery.percent if battery else 0,
+            "charging": bool(battery and battery.power_plugged and battery.percent < 100),
+            "batteryText": ("" if battery is None else "Full" if battery.power_plugged and battery.percent >= 100
+                            else "Charging" if battery.power_plugged else "On battery"),
+        }
+        self.changed.emit()
+
+
+# ── Calendar: US holidays and observances ────────────────────────────────────
+def _nth_weekday(year: int, month: int, weekday: int, n: int) -> dt.date:
+    """n-th weekday (Mon=0) of a month; n=-1 is the last one."""
+    if n > 0:
+        first = dt.date(year, month, 1)
+        return first + dt.timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    last = (dt.date(year + month // 12, month % 12 + 1, 1) - dt.timedelta(days=1))
+    return last - dt.timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def _easter(y: int) -> dt.date:
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 19 * l) // 433
+    month = (h + l - 7 * m + 90) // 25
+    return dt.date(y, month, (h + l - 7 * m + 33 * month + 19) % 32)
+
+
+def us_holidays(y: int) -> list[tuple[dt.date, str, bool]]:
+    """(date, name, is_federal)."""
+    return [
+        (dt.date(y, 1, 1), "New Year's Day", True),
+        (_nth_weekday(y, 1, 0, 3), "Martin Luther King Jr. Day", True),
+        (dt.date(y, 2, 14), "Valentine's Day", False),
+        (_nth_weekday(y, 2, 0, 3), "Presidents' Day", True),
+        (dt.date(y, 3, 17), "St. Patrick's Day", False),
+        (_easter(y), "Easter", False),
+        (_nth_weekday(y, 5, 6, 2), "Mother's Day", False),
+        (_nth_weekday(y, 5, 0, -1), "Memorial Day", True),
+        (_nth_weekday(y, 6, 6, 3), "Father's Day", False),
+        (dt.date(y, 6, 19), "Juneteenth", True),
+        (dt.date(y, 7, 4), "Independence Day", True),
+        (_nth_weekday(y, 9, 0, 1), "Labor Day", True),
+        (_nth_weekday(y, 10, 0, 2), "Columbus Day", True),
+        (dt.date(y, 10, 31), "Halloween", False),
+        (dt.date(y, 11, 11), "Veterans Day", True),
+        (_nth_weekday(y, 11, 3, 4), "Thanksgiving", True),
+        (dt.date(y, 12, 24), "Christmas Eve", False),
+        (dt.date(y, 12, 25), "Christmas Day", True),
+        (dt.date(y, 12, 31), "New Year's Eve", False),
+    ]
+
+
+class Calendar(QObject):
+    @Slot(int, result="QVariantMap")
+    def holidays(self, year: int) -> dict:
+        out: dict[str, list] = {}
+        for day, name, federal in us_holidays(year):
+            out.setdefault(day.isoformat(), []).append({"title": name, "federal": federal})
+        return out
+
+
+# ── GitHub: `gh` (Windows, else the one logged in inside WSL) + local clones ─
+GITHUB_QUERY = " ".join("""
+query {
+  viewer {
+    login
+    repositories(first: 6, orderBy: {field: PUSHED_AT, direction: DESC}, ownerAffiliations: [OWNER]) {
+      nodes {
+        name isPrivate pushedAt url primaryLanguage { name color }
+        defaultBranchRef { target { ... on Commit {
+          history(first: 3) { nodes { messageHeadline committedDate abbreviatedOid url } }
+        } } }
+      }
+    }
+  }
+}
+""".split())
+SCAN_DEPTH = 4
+SKIP_DIRS = {"node_modules", "venv", ".venv", "target", "build", "dist", "__pycache__", "AppData"}
+# Same scan inside WSL, fed to bash on stdin: prints path, origin, status header, changed count.
+WSL_SCAN = r"""
+cd ~ || exit 0
+find . -mindepth 1 -maxdepth 5 \( \( -name '.*' ! -name .git \) -o -name node_modules -o -name venv \
+  -o -name target -o -name build -o -name dist \) -prune -o -type d -name .git -print -prune 2>/dev/null |
+while IFS= read -r g; do
+  d="$HOME/${g#./}"; d="${d%/.git}"
+  o=$(git -C "$d" remote get-url origin 2>/dev/null) || continue
+  s=$(git -C "$d" status --porcelain=v1 -b 2>/dev/null)
+  printf '%s\t%s\t%s\t%s\n' "$d" "$o" "$(printf '%s\n' "$s" | head -n1)" "$(printf '%s\n' "$s" | tail -n +2 | grep -c .)"
+done
+"""
+
+
+def run(argv: list[str], timeout: float = 30, stdin: bytes | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(argv, input=stdin, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+
+
+def gh_argv(args: list[str]) -> list[str]:
+    if shutil.which("gh"):
+        return ["gh", *args]
+    return ["wsl.exe", "-e", "bash", "-lc", 'exec gh "$@"', "gh", *args]
+
+
+def parse_status(path: str, head: str, changed: int) -> dict:
+    ahead, behind = re.search(r"ahead (\d+)", head), re.search(r"behind (\d+)", head)
+    return {
+        "path": path,
+        "branch": head[3:].split("...")[0] if head.startswith("## ") else "",
+        "changed": changed,
+        "ahead": int(ahead.group(1)) if ahead else 0,
+        "behind": int(behind.group(1)) if behind else 0,
+    }
+
+
+class GitHub(QObject):
+    dataReady = Signal(str)            # raw GraphQL JSON
+    failed = Signal(str)
+    localReady = Signal(str)           # JSON: {repoName: {path, branch, changed, ahead, behind}}
+    pushDone = Signal(str, bool, str)  # repoName, ok, message
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._fetching = False
+        self._scanning = False
+
+    @staticmethod
+    def _thread(fn) -> None:
+        threading.Thread(target=fn, daemon=True).start()
+
+    @Slot(result=str)
+    def cached(self) -> str:
+        try:
+            return GITHUB_CACHE.read_text(encoding="utf-8")
+        except OSError:
+            return ""
+
+    @Slot()
+    def refresh(self) -> None:
+        if self._fetching:
+            return
+        self._fetching = True
+
+        def work():
+            try:
+                r = run(gh_argv(["api", "graphql", "-f", f"query={GITHUB_QUERY}"]))
+                out = r.stdout.decode("utf-8", "replace")
+                if r.returncode == 0 and out.strip():
+                    GITHUB_CACHE.write_text(out, encoding="utf-8")
+                    self.dataReady.emit(out)
+                else:
+                    err = r.stderr.decode("utf-8", "replace").replace("\x00", "").strip().splitlines()
+                    self.failed.emit(err[0] if err else "Couldn't reach GitHub (is `gh` logged in?)")
+            except (OSError, subprocess.SubprocessError) as e:
+                self.failed.emit(f"Couldn't run gh: {e}")
+            finally:
+                self._fetching = False
+        self._thread(work)
+
+    @Slot(str)
+    def scanLocal(self, owner: str) -> None:
+        if self._scanning:
+            return
+        self._scanning = True
+        pattern = re.compile(rf"github\.com[:/]{re.escape(owner)}/([^/]+?)(?:\.git)?/?$", re.I)
+
+        def work():
+            found: dict[str, dict] = {}
+            try:
+                for path, origin, head, changed in self._scan_wsl() + self._scan_windows():
+                    m = pattern.search(origin)
+                    if m and m.group(1) not in found:
+                        found[m.group(1)] = parse_status(path, head, changed)
+            finally:
+                self._scanning = False
+                self.localReady.emit(json.dumps(found))
+        self._thread(work)
+
+    @staticmethod
+    def _scan_windows() -> list[tuple[str, str, str, int]]:
+        repos = []
+        root = Path.home()
+        base = len(root.parts)
+        for dirpath, dirnames, _files in os.walk(root):
+            depth = len(Path(dirpath).parts) - base
+            if ".git" in dirnames:
+                origin = run(["git", "-C", dirpath, "remote", "get-url", "origin"], 5)
+                if origin.returncode == 0:
+                    lines = run(["git", "-C", dirpath, "status", "--porcelain=v1", "-b"], 5).stdout \
+                        .decode("utf-8", "replace").splitlines()
+                    repos.append((dirpath, origin.stdout.decode().strip(), lines[0] if lines else "",
+                                  max(0, len(lines) - 1)))
+            dirnames[:] = [] if depth >= SCAN_DEPTH else [
+                d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS]
+        return repos
+
+    @staticmethod
+    def _scan_wsl() -> list[tuple[str, str, str, int]]:
+        if not shutil.which("wsl.exe"):
+            return []
+        try:
+            out = run(["wsl.exe", "-e", "bash", "-s"], 30, WSL_SCAN.encode()).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError):
+            return []
+        repos = []
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) == 4 and parts[3].isdigit():
+                repos.append((parts[0], parts[1], parts[2], int(parts[3])))
+        return repos
+
+    @Slot(str, str)
+    def push(self, name: str, path: str) -> None:
+        argv = ["wsl.exe", "-e", "git", "-C", path, "push"] if path.startswith("/") else ["git", "-C", path, "push"]
+
+        def work():
+            try:
+                r = run(argv, 120)
+                err = r.stderr.decode("utf-8", "replace").strip().splitlines()
+                ok = r.returncode == 0
+                self.pushDone.emit(name, ok, "Pushed" if ok else (err[-1] if err else "Push failed"))
+            except (OSError, subprocess.SubprocessError) as e:
+                self.pushDone.emit(name, False, str(e))
+        self._thread(work)
+
+    @Slot(str)
+    def copyText(self, text: str) -> None:
+        QGuiApplication.clipboard().setText(text)
+
+
+# ── Desktop pill visibility: hide it while the active window covers it ──────
+class Rect(ctypes.Structure):
+    _fields_ = [("left", wt.LONG), ("top", wt.LONG), ("right", wt.LONG), ("bottom", wt.LONG)]
+
+
+DESKTOP_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
+PILL_ZONE_HALF_WIDTH, PILL_ZONE_HEIGHT = 160, 48  # physical px around the top-center of the primary screen
+
+
+def window_rect(hwnd: int) -> Rect:
+    r = Rect()
+    if dwmapi.DwmGetWindowAttribute(wt.HWND(hwnd), 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # extended frame
+        user32.GetWindowRect(wt.HWND(hwnd), ctypes.byref(r))
+    return r
+
+
+def class_name(hwnd: int) -> str:
+    buf = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(wt.HWND(hwnd), buf, 256)
+    return buf.value
+
+
+class Bridge(QObject):
+    toggleRequested = Signal()
+    openRequested = Signal(int)   # tab index, -1 = last used
+    closeRequested = Signal()
+    pillHiddenChanged = Signal()
+    sheetOpenChanged = Signal()
+
+    def __init__(self, screen_rect: QRect, parent=None):
+        super().__init__(parent)
+        self._screen_rect = screen_rect
+        self._stats = Stats(self)
+        self._calendar = Calendar(self)
+        self._github = GitHub(self)
+        self._pill_hidden = False
+        self._sheet_open = False
+        self.own_windows: set[int] = set()
+        self._watch = QTimer(self, interval=300)
+        self._watch.timeout.connect(self._check_foreground)
+        self._watch.start()
+
+    stats = Property(QObject, lambda self: self._stats, constant=True)
+    calendar = Property(QObject, lambda self: self._calendar, constant=True)
+    github = Property(QObject, lambda self: self._github, constant=True)
+    screenRect = Property(QRect, lambda self: self._screen_rect, constant=True)
+    pillHidden = Property(bool, lambda self: self._pill_hidden, notify=pillHiddenChanged)
+
+    def _get_sheet_open(self) -> bool:
+        return self._sheet_open
+
+    def _set_sheet_open(self, value: bool) -> None:
+        if value != self._sheet_open:
+            self._sheet_open = value
+            self.sheetOpenChanged.emit()
+
+    sheetOpen = Property(bool, _get_sheet_open, _set_sheet_open, notify=sheetOpenChanged)
+
+    @Slot()
+    def toggle(self) -> None:
+        self.toggleRequested.emit()
+
+    def command(self, text: str) -> None:
+        verb, _, arg = text.strip().partition(" ")
+        if verb == "toggle":
+            self.toggleRequested.emit()
+        elif verb == "open":
+            self.openRequested.emit(int(arg) if arg.lstrip("-").isdigit() else -1)
+        elif verb == "close":
+            self.closeRequested.emit()
+        elif verb == "quit":
+            QGuiApplication.quit()
+
+    def _check_foreground(self) -> None:
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd or hwnd in self.own_windows:
+            return
+        covered = False
+        if user32.IsWindowVisible(wt.HWND(hwnd)) and not user32.IsIconic(wt.HWND(hwnd)) \
+                and class_name(hwnd) not in DESKTOP_CLASSES:
+            r = window_rect(hwnd)
+            cx = user32.GetSystemMetrics(0) // 2  # primary screen width (physical px; Qt is DPI-aware)
+            covered = (r.left < cx + PILL_ZONE_HALF_WIDTH and r.right > cx - PILL_ZONE_HALF_WIDTH
+                       and r.top < PILL_ZONE_HEIGHT and r.bottom > 0)
+        if covered != self._pill_hidden:
+            self._pill_hidden = covered
+            self.pillHiddenChanged.emit()
+
+
+def pick_font() -> QFont:
+    for f in (HERE / "fonts").glob("*.[ot]tf"):
+        QFontDatabase.addApplicationFont(str(f))
+    families = set(QFontDatabase.families())
+    family = next((f for f in ("Inter", "Segoe UI Variable Text", "Segoe UI") if f in families), "Segoe UI")
+    font = QFont(family)
+    font.setPixelSize(13)
+    return font
+
+
+def main() -> int:
+    app = QGuiApplication(sys.argv)
+    app.setOrganizationName("local")  # settings (last tab) go to HKCU\Software\local\clocksheet
+    app.setApplicationName("clocksheet")
+    app.setQuitOnLastWindowClosed(False)
+
+    message = " ".join(a.lstrip("-") for a in sys.argv[1:])
+    sock = QLocalSocket()
+    sock.connectToServer(SERVER_NAME)
+    if sock.waitForConnected(300):  # already running: hand the command over
+        sock.write((message or "toggle").encode())
+        sock.waitForBytesWritten(1000)
+        sock.disconnectFromServer()
+        return 0
+    if message == "quit":
+        return 0
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    STATUS_FILE.unlink(missing_ok=True)
+    app.setFont(pick_font())
+
+    bridge = Bridge(app.primaryScreen().geometry())
+    problems: list[str] = []
+    engine = QQmlApplicationEngine()
+    engine.warnings.connect(lambda errors: problems.extend(e.toString() for e in errors))
+    engine.setInitialProperties({"bridge": bridge})
+    for qml in ("Sheet.qml", "Pill.qml"):
+        engine.load(QUrl.fromLocalFile(str(HERE / "qml" / qml)))
+    if len(engine.rootObjects()) < 2:
+        STATUS_FILE.write_text("Failed to load:\n" + "\n".join(problems or ["unknown error"]), encoding="utf-8")
+        return 1
+    bridge.own_windows = {int(w.winId()) for w in engine.rootObjects()}
+
+    server = QLocalServer()
+    QLocalServer.removeServer(SERVER_NAME)
+    server.listen(SERVER_NAME)
+
+    def on_connection():
+        conn = server.nextPendingConnection()
+        conn.readyRead.connect(lambda: bridge.command(bytes(conn.readAll()).decode(errors="replace")))
+        conn.disconnected.connect(conn.deleteLater)
+    server.newConnection.connect(on_connection)
+
+    hotkeys = HotkeyFilter(bridge.toggle)
+    app.installNativeEventFilter(hotkeys)
+    if not user32.RegisterHotKey(None, HOTKEY_ID, *HOTKEY):
+        problems.insert(0, "Win+Alt+C is already taken by another app; use the desktop pill instead.")
+
+    if message:
+        QTimer.singleShot(0, lambda: bridge.command(message))
+    QTimer.singleShot(5000, lambda: STATUS_FILE.write_text("\n".join(problems) or "OK", encoding="utf-8"))
+    code = app.exec()
+    user32.UnregisterHotKey(None, HOTKEY_ID)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
