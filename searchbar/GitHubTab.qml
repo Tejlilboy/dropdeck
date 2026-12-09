@@ -109,6 +109,94 @@ Item {
         anchors.fill: parent
         spacing: Kirigami.Units.largeSpacing
 
+        // ── Recent repos card ───────────────────────────────────────────────
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: gh.cardRadius
+            color: Mocha.base
+            border.color: Mocha.surface0
+            clip: true
+
+            ListView {
+                id: repoList
+                anchors.fill: parent
+                anchors.margins: 4
+                model: gh.repos
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+
+                delegate: MouseArea {
+                    id: repoRow
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 30
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Qt.openUrlExternally(modelData.url)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 10
+                        color: repoRow.containsMouse ? Mocha.surface0 : "transparent"
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 8
+
+                        Kirigami.Icon {
+                            source: repoRow.modelData.isPrivate ? "object-locked-symbolic" : "vcs-branch-symbolic"
+                            isMask: true
+                            color: repoRow.modelData.isPrivate ? Mocha.yellow : Mocha.overlay0
+                            Layout.preferredWidth: 14
+                            Layout.preferredHeight: 14
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: repoRow.modelData.name
+                            color: repoRow.containsMouse ? Mocha.mauve : Mocha.text
+                            font.family: Kirigami.Theme.defaultFont.family
+                            font.pixelSize: 13
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            visible: !!repoRow.modelData.primaryLanguage
+                            width: 8; height: 8; radius: 4
+                            color: repoRow.modelData.primaryLanguage ? (repoRow.modelData.primaryLanguage.color || Mocha.overlay0) : "transparent"
+                        }
+                        Text {
+                            visible: !!repoRow.modelData.primaryLanguage
+                            text: repoRow.modelData.primaryLanguage ? repoRow.modelData.primaryLanguage.name : ""
+                            color: Mocha.subtext0
+                            font.family: Kirigami.Theme.defaultFont.family
+                            font.pixelSize: 12
+                        }
+                        Text {
+                            Layout.preferredWidth: 60
+                            horizontalAlignment: Text.AlignRight
+                            text: gh.ago(repoRow.modelData.pushedAt)
+                            color: Mocha.overlay0
+                            font.family: Kirigami.Theme.defaultFont.family
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: repoList.count === 0
+                text: gh.loading ? "Loading repositories…" : "No repositories"
+                color: Mocha.overlay0
+                font.family: Kirigami.Theme.defaultFont.family
+                font.pixelSize: 12
+            }
+        }
+
         // ── Contributions card ──────────────────────────────────────────────
         Rectangle {
             Layout.fillWidth: true
@@ -212,94 +300,6 @@ Item {
                     font.family: Kirigami.Theme.defaultFont.family
                     font.pixelSize: 12
                 }
-            }
-        }
-
-        // ── Recent repos card ───────────────────────────────────────────────
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: gh.cardRadius
-            color: Mocha.base
-            border.color: Mocha.surface0
-            clip: true
-
-            ListView {
-                id: repoList
-                anchors.fill: parent
-                anchors.margins: 4
-                model: gh.repos
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-
-                delegate: MouseArea {
-                    id: repoRow
-                    required property var modelData
-                    width: ListView.view.width
-                    height: 30
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Qt.openUrlExternally(modelData.url)
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 10
-                        color: repoRow.containsMouse ? Mocha.surface0 : "transparent"
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 8
-
-                        Kirigami.Icon {
-                            source: repoRow.modelData.isPrivate ? "object-locked-symbolic" : "vcs-branch-symbolic"
-                            isMask: true
-                            color: repoRow.modelData.isPrivate ? Mocha.yellow : Mocha.overlay0
-                            Layout.preferredWidth: 14
-                            Layout.preferredHeight: 14
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: repoRow.modelData.name
-                            color: repoRow.containsMouse ? Mocha.mauve : Mocha.text
-                            font.family: Kirigami.Theme.defaultFont.family
-                            font.pixelSize: 13
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        Rectangle {
-                            visible: !!repoRow.modelData.primaryLanguage
-                            width: 8; height: 8; radius: 4
-                            color: repoRow.modelData.primaryLanguage ? (repoRow.modelData.primaryLanguage.color || Mocha.overlay0) : "transparent"
-                        }
-                        Text {
-                            visible: !!repoRow.modelData.primaryLanguage
-                            text: repoRow.modelData.primaryLanguage ? repoRow.modelData.primaryLanguage.name : ""
-                            color: Mocha.subtext0
-                            font.family: Kirigami.Theme.defaultFont.family
-                            font.pixelSize: 12
-                        }
-                        Text {
-                            Layout.preferredWidth: 60
-                            horizontalAlignment: Text.AlignRight
-                            text: gh.ago(repoRow.modelData.pushedAt)
-                            color: Mocha.overlay0
-                            font.family: Kirigami.Theme.defaultFont.family
-                            font.pixelSize: 12
-                        }
-                    }
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                visible: repoList.count === 0
-                text: gh.loading ? "Loading repositories…" : "No repositories"
-                color: Mocha.overlay0
-                font.family: Kirigami.Theme.defaultFont.family
-                font.pixelSize: 12
             }
         }
     }
