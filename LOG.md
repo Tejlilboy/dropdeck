@@ -12,6 +12,11 @@ Entries for the Windows port are prefixed **[Windows]**.
 - Right vertical panel (Panel 33): `floating=0`, so no gap from the screen edge on the empty desktop.
 - Backups: `~/.config/plasma-org.kde.plasma.desktop-appletsrc.bak-greeting`, `~/.config/plasmashellrc.bak-float`.
 - `widget-check.sh` now also checks the greeting widget and grey logo are still in place.
+- Avatar: KDE's initials avatar had a fixed purple. Now `~/.face.icon` = `icons/avatar.png`
+  (grey `#6a6e83` circle with "TL", same as the clock pill). Regenerate with magick if the initials change.
+- Tried and reverted: moving the top bar items up. Panel thickness 28 only shrank the items. Panel Colorizer
+  padding has no effect on Plasma 6.8. The 4-5px gap comes from the Mokka theme's
+  `panel-background.svgz` hint-top/bottom-margin, which every panel shares.
 
 ## 2026-12-09: Purple accent → grey
 
