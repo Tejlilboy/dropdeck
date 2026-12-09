@@ -1,6 +1,9 @@
-# Clock sheet for Windows 11
+# Dropdeck (Windows 11)
 
-Port of the Linux top-edge clock sheet (Calendar / System / GitHub). See `../PORTING-WINDOWS.md`.
+A deck of pages that drops from the top edge of the screen (Calendar / System / GitHub, more to
+come). Started as the Windows port of the Linux top-edge clock sheet in `../clock-hub`; see
+`../PORTING-WINDOWS.md`. Called Clock Sheet up to v0.1.1; v0.2.0 moves its settings, events and
+startup task over by itself.
 
 - **Win+Alt+C** (changeable in settings) toggles the sheet (over anything, including fullscreen apps). Esc or clicking
   elsewhere closes it; Left/Right or Ctrl+Tab switch tabs; the last tab is remembered.
@@ -17,21 +20,21 @@ Port of the Linux top-edge clock sheet (Calendar / System / GitHub). See `../POR
   events (click a day) with Windows reminder toasts.
 - Settings (gear next to the tabs): hotkey, 12/24-hour clock, holiday country, GitHub tab
   show/hide, colours (presets or your own hex values), and Quit. Stored in
-  `HKCU\Software\local\clocksheet`.
+  `HKCU\Software\Dropdeck\Dropdeck`.
 - GitHub: asks permission first; nothing touches GitHub CLI or your folders until you click
   Allow (Settings → Revoke takes it back and deletes the cached data). The tab then guides you
   through installing GitHub CLI and signing in with your browser. Uses `gh` on Windows if
   installed, otherwise the one inside WSL; local clones are found in `%USERPROFILE%` and the WSL
-  home. `CLOCKSHEET_IGNORE_WSL_GH=1` ignores WSL's gh (to test the setup guide).
+  home. `DROPDECK_IGNORE_WSL_GH=1` ignores WSL's gh (to test the setup guide).
 
 ## Setup
 
 Needs a regular Windows CPython 3.11+ (not MSYS2's) with PySide6-Essentials, psutil and holidays. The venv lives
-outside the repo, in `%LOCALAPPDATA%\clocksheet\venv`:
+outside the repo, in `%LOCALAPPDATA%\Dropdeck\venv`:
 
 ```powershell
-py -3.12 -m venv "$env:LOCALAPPDATA\clocksheet\venv"
-& "$env:LOCALAPPDATA\clocksheet\venv\Scripts\python.exe" -m pip install -r windows\requirements.txt
+py -3.12 -m venv "$env:LOCALAPPDATA\Dropdeck\venv"
+& "$env:LOCALAPPDATA\Dropdeck\venv\Scripts\python.exe" -m pip install -r windows\requirements.txt
 ```
 
 ## Install / run / control
@@ -40,35 +43,35 @@ Run it from a local copy, never from `\\wsl.localhost` (that keeps the WSL VM, ~
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\install.ps1            # copy + (re)start; rerun after changes
-powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Startup   # also start at login (Task Scheduler: "Clock sheet")
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Startup   # also start at login (Task Scheduler: "Dropdeck")
 
 $py = "$env:LOCALAPPDATA\clocksheet\venv\Scripts\pythonw.exe"
-$app = "$env:LOCALAPPDATA\clocksheet\app\clocksheet.py"
+$app = "$env:LOCALAPPDATA\Dropdeck\app\dropdeck.py"
 & $py $app --open 1   # open on a tab (0 Calendar, 1 System, 2 GitHub); also --toggle, --close
 & $py $app --quit
 ```
 
-Uninstall (quits it, removes the logon task, settings, toast id and `%LOCALAPPDATA%\clocksheet`;
+Uninstall (quits it, removes the logon task, settings, toast id and `%LOCALAPPDATA%\Dropdeck`;
 `-KeepEvents` keeps your events):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
 ```
 
-Startup problems are written to `%LOCALAPPDATA%\clocksheet\status.txt` ("OK" when fine).
+Startup problems are written to `%LOCALAPPDATA%\Dropdeck\status.txt` ("OK" when fine).
 Fonts: drop `.ttf`/`.otf` files (e.g. Inter) into `windows/fonts/` to use them; otherwise
 Segoe UI Variable is used.
 
-## Installer (ClockSheet-Setup.exe)
+## Installer (Dropdeck-Setup.exe)
 
 `packaging\build.ps1` freezes the app with PyInstaller (no Python needed on the target PC) and
-wraps it with Inno Setup 6 into `ClockSheet-Setup-<version>.exe`: per-user install to
-`%LOCALAPPDATA%\Programs\Clock Sheet` (no admin), Start menu entry, optional start with Windows
+wraps it with Inno Setup 6 into `Dropdeck-Setup-<version>.exe`: per-user install to
+`%LOCALAPPDATA%\Programs\Dropdeck` (no admin), Start menu entry, optional start with Windows
 (the same logon task; also switchable in settings), and an Apps & Features uninstaller that asks
-whether to keep your events. Bump `APP_VERSION` in `clocksheet.py` for a new version.
+whether to keep your events. Bump `APP_VERSION` in `dropdeck.py` for a new version.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\packaging\build.ps1    # -ExeOnly skips the installer
 ```
 
-Output goes to `%LOCALAPPDATA%\clocksheet-build\out`.
+Output goes to `%LOCALAPPDATA%\dropdeck-build\out`.

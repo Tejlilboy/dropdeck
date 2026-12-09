@@ -200,7 +200,7 @@ Rectangle {
                     Layout.topMargin: 6
                     spacing: 8
                     Chip {
-                        text: "Quit clock sheet"
+                        text: "Quit Dropdeck"
                         onClicked: panel.bridge.quit()
                     }
                     Text { text: "v" + appSettings.version; color: theme.overlay0; font.pixelSize: 11 }

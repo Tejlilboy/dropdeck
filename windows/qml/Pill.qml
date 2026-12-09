@@ -6,7 +6,7 @@ import "units.js" as Units
 // Desktop clock: a flat grey "Dec 9,  4:18 AM" tab flush with the top screen edge (no meniscus).
 // Click toggles the sheet. It slides away after 10 s without the
 // mouse near it, while the active window covers it, and while the sheet is open
-// (clocksheet.py decides; moving the mouse to the top-center brings it back).
+// (dropdeck.py decides; moving the mouse to the top-center brings it back).
 Window {
     id: pillWin
 

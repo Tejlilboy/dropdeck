@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "mocha.js" as Mocha
 import "units.js" as Units
 
-// System stats sampled by the Stats object in clocksheet.py (psutil + performance counters).
+// System stats sampled by the Stats object in dropdeck.py (psutil + performance counters).
 // Wi-Fi and Battery pills only appear on machines that have them.
 Item {
     id: stats

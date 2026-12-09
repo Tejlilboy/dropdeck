@@ -3,6 +3,19 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Renamed to Dropdeck (v0.2.0)
+
+- User picked "Dropdeck" (a deck of pages that drops down; more pages planned for their
+  workflow). `windows/clocksheet.py` is now `windows/dropdeck.py`; exe `Dropdeck.exe`, installer
+  `Dropdeck-Setup-<ver>.exe`, Start menu "Dropdeck", toast/AUMID and single-instance name
+  `Dropdeck`, logon task "Dropdeck", data `%LOCALAPPDATA%\Dropdeck`, settings
+  `HKCU\Software\Dropdeck\Dropdeck`, test switch `DROPDECK_IGNORE_WSL_GH`.
+- Upgrading from Clock Sheet 0.1.x: same installer AppId (so it upgrades), new folder
+  (`UsePreviousAppDir=no`); the installer quits the old exe and deletes its folder and shortcuts.
+  On first launch the app moves the old data folder and settings (`ClockSheet/lastTab` →
+  `Deck/lastTab`), removes the old registry keys, and re-registers the logon task under the new
+  name if the old one existed. Tested against throwaway copies, not the real install.
+- Linux side (`clock-hub/`) not renamed; that's the user's call.
 ## 2026-12-09: [Windows] v0.1.1: GitHub asks permission first, guided setup
 
 - User flagged that quietly using an existing GitHub CLI sign-in is a privacy problem. Now nothing

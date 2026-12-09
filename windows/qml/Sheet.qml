@@ -5,7 +5,7 @@ import QtCore
 import "mocha.js" as Mocha
 import "units.js" as Units
 
-// Clock sheet grounded on the TOP edge of the primary screen, horizontally centered.
+// Dropdeck grounded on the TOP edge of the primary screen, horizontally centered.
 // Win+Alt+C or the desktop pill toggles it; Esc or clicking elsewhere closes it.
 Window {
     id: win
@@ -27,7 +27,7 @@ Window {
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
     visible: false
-    title: "Clock sheet"
+    title: "Dropdeck"
     onVisibleChanged: bridge.sheetOpen = visible
 
     QtObject {
@@ -52,7 +52,7 @@ Window {
 
     Settings {
         id: settings
-        category: "ClockSheet"
+        category: "Deck"
         property int lastTab: 0
     }
 

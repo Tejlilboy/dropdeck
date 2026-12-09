@@ -3,10 +3,10 @@ import QtQuick.Layouts
 import "mocha.js" as Mocha
 import "units.js" as Units
 
-// GitHub tab of the clock sheet.
+// GitHub tab of the Dropdeck.
 //  top:    recently pushed repos (hover one to select it), with a local sync badge
 //  bottom: the selected repo's local sync status + Push, its latest commits, quick actions
-// Remote data: one `gh api graphql` call (GitHub class in clocksheet.py), cached on disk.
+// Remote data: one `gh api graphql` call (GitHub class in dropdeck.py), cached on disk.
 // Local data: clones found in %USERPROFILE% and the WSL home, re-scanned every time the tab opens.
 Item {
     id: gh
@@ -68,7 +68,7 @@ Item {
             error = "Unexpected reply from GitHub: " + e.message;
         }
     }
-    // Not forced: clocksheet.py answers from its cache if it's under 5 minutes old.
+    // Not forced: dropdeck.py answers from its cache if it's under 5 minutes old.
     function refresh(force) {
         loading = true;
         github.refresh(!!force);
@@ -451,7 +451,7 @@ Item {
                 lineHeight: 1.15
                 text: ({
                     consent: "This tab can show your recent repositories, commits and unpushed work. To do that, "
-                             + "Clock Sheet would use GitHub CLI on this PC, including a sign-in it may already have, "
+                             + "Dropdeck would use GitHub CLI on this PC, including a sign-in it may already have, "
                              + "to read your repositories (and push only when you click Push), and look through your "
                              + "user folder and WSL home for local copies. Nothing is sent anywhere except GitHub. "
                              + "Nothing happens until you allow it, and you can take it back in Settings.",

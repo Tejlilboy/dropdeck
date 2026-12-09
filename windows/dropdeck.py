@@ -1,8 +1,8 @@
-"""Clock sheet for Windows 11: the Catppuccin Mocha panel that drops from the top screen edge.
+"""Dropdeck for Windows 11: the Catppuccin Mocha panel that drops from the top screen edge.
 
 Open/close: Win+Alt+C, or click the clock pill at the top-center of the desktop.
 The pill hides while the active window covers it (maximized/fullscreen apps).
-From a shell, while it runs:  pythonw clocksheet.py --toggle | --open <tab> | --close | --quit
+From a shell, while it runs:  pythonw dropdeck.py --toggle | --open <tab> | --close | --quit
 (a plain second start does nothing, so a duplicate autostart is harmless)
 """
 import base64
@@ -28,15 +28,16 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.1.1"
-FROZEN = getattr(sys, "frozen", False)  # running as the installed ClockSheet.exe (PyInstaller)
+APP_VERSION = "0.2.0"
+FROZEN = getattr(sys, "frozen", False)  # running as the installed Dropdeck.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "clocksheet"
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Dropdeck"
+LEGACY_DATA_DIR = DATA_DIR.with_name("clocksheet")  # before the rename to Dropdeck (v0.1.x)
 STATUS_FILE = DATA_DIR / "status.txt"  # "OK", or the problems seen at startup
 GITHUB_CACHE = DATA_DIR / "github.json"
 EVENTS_FILE = DATA_DIR / "events.json"
-SERVER_NAME = "local.clocksheet"
-AUMID = "local.clocksheet"  # app id Windows shows reminder toasts under
+SERVER_NAME = "Dropdeck"
+AUMID = "Dropdeck"  # app id Windows shows reminder toasts under
 NO_WINDOW = subprocess.CREATE_NO_WINDOW  # pythonw would otherwise flash a console per git/wsl call
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -363,7 +364,7 @@ def country_holidays(code: str, year: int) -> list[tuple[dt.date, str, bool]]:
 
 
 # Test switch: act like a PC whose only gh could be a Windows one (to try the GitHub setup guide).
-IGNORE_WSL_GH = os.environ.get("CLOCKSHEET_IGNORE_WSL_GH") == "1"
+IGNORE_WSL_GH = os.environ.get("DROPDECK_IGNORE_WSL_GH") == "1"
 
 
 def _registry_path() -> str:
@@ -391,7 +392,7 @@ def windows_gh() -> str | None:
 
 
 class AppSettings(QObject):
-    """User settings, stored with QSettings (HKCU\\Software\\local\\clocksheet)."""
+    """User settings, stored with QSettings (HKCU\\Software\\Dropdeck)."""
     changed = Signal()
 
     def __init__(self, parent=None):
@@ -463,7 +464,7 @@ $xml.LoadXml("<toast scenario='reminder'><visual><binding template='ToastGeneric
 def register_toast_app() -> None:
     """Unpackaged apps need an AppUserModelID registered under HKCU for their toasts to show."""
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"Software\Classes\AppUserModelId\{AUMID}") as key:
-        winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, "Clock sheet")
+        winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, "Dropdeck")
 
 
 def show_toast(title: str, body: str) -> None:
@@ -474,7 +475,8 @@ def show_toast(title: str, body: str) -> None:
         env=env, capture_output=True, creationflags=NO_WINDOW, check=False), daemon=True).start()
 
 
-TASK_NAME = "Clock sheet"
+TASK_NAME = "Dropdeck"
+LEGACY_TASK_NAME = "Clock sheet"
 
 
 def launch_command() -> tuple[str, str]:
@@ -506,6 +508,7 @@ def set_autostart(on: bool) -> bool:
             f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Trigger $t -Action $a -Settings $s -Force | Out-Null")
     else:
         script = f"Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false -ErrorAction SilentlyContinue"
+    script += f"; Unregister-ScheduledTask -TaskName '{LEGACY_TASK_NAME}' -Confirm:$false -ErrorAction SilentlyContinue"
     encoded = base64.b64encode(script.encode("utf-16-le")).decode()
     r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
                        env={**os.environ, "CS_EXE": exe, "CS_ARGS": args}, capture_output=True,
@@ -1181,10 +1184,42 @@ def pick_font() -> QFont:
     return font
 
 
+def migrate_legacy() -> None:
+    """One-time move from the Clock Sheet name (v0.1.x): data folder, settings, toast id, logon task.
+    Cheap when there's nothing left to move, since every launch (also --toggle etc.) passes here."""
+    old = QSettings("local", "clocksheet")
+    keys = old.allKeys()
+    if not keys and not LEGACY_DATA_DIR.exists():
+        return
+    if LEGACY_DATA_DIR.exists() and not DATA_DIR.exists():
+        try:
+            LEGACY_DATA_DIR.rename(DATA_DIR)
+        except OSError:
+            shutil.copytree(LEGACY_DATA_DIR, DATA_DIR, dirs_exist_ok=True)
+            shutil.rmtree(LEGACY_DATA_DIR, ignore_errors=True)
+    if keys:
+        new = QSettings()
+        if not new.allKeys():
+            for k in keys:
+                new.setValue("Deck/" + k.split("/", 1)[1] if k.startswith("ClockSheet/") else k, old.value(k))
+            new.sync()
+        old.clear()
+        old.sync()
+    for sub in (r"Software\local\clocksheet", r"Software\local", r"Software\Classes\AppUserModelId\local.clocksheet"):
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, sub)  # only succeeds once a key is empty
+        except OSError:
+            pass
+    if subprocess.run(["schtasks.exe", "/query", "/tn", LEGACY_TASK_NAME], capture_output=True,
+                      creationflags=NO_WINDOW, check=False).returncode == 0:
+        set_autostart(True)  # re-register under the new name; this also removes the old task
+
+
 def main() -> int:
     app = QGuiApplication(sys.argv)
-    app.setOrganizationName("local")  # settings (last tab) go to HKCU\Software\local\clocksheet
-    app.setApplicationName("clocksheet")
+    app.setOrganizationName("Dropdeck")  # settings go to HKCU\Software\Dropdeck\Dropdeck
+    app.setApplicationName("Dropdeck")
+    migrate_legacy()
     app.setQuitOnLastWindowClosed(False)
 
     if sys.argv[1:2] == ["--autostart"]:  # used by the installer / uninstaller
@@ -1237,7 +1272,7 @@ def main() -> int:
         problems.insert(0, bridge.hotkeyError)
 
     if bridge.settings.take_first_run() and not existing_install:
-        show_toast("Clock sheet is running",
+        show_toast("Dropdeck is running",
                    f"Press {bridge.settings.hotkey} or click the clock at the top of your screen. "
                    "Settings are behind the gear icon.")
 
