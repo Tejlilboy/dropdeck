@@ -3,6 +3,19 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: Public: repo renamed to Tejlilboy/dropdeck, v0.2.0 released
+
+- Repo renamed `kde-desktop-widgets` → `dropdeck` (GitHub redirects the old URL) and made public
+  after a privacy audit, with the user's go-ahead on each finding:
+  - history rewritten (`git filter-branch`, same messages and files) so every commit uses the
+    GitHub noreply address; both clones should commit with
+    `119910716+Tejlilboy@users.noreply.github.com` from now on (set in the WSL clone's config).
+  - personal network details removed from every version of the Linux system screenshot.
+  - the two plasmoids' metadata licenses changed from the template's GPL-2.0+ to MIT.
+- Release v0.2.0 (`Dropdeck-Setup-0.2.0.exe`) published; the build was checked for personal paths
+  (PyInstaller records relative paths only).
+- Other clones made before the rewrite (the Linux machine) must re-sync: `git fetch` then
+  `git reset --hard origin/main` (after saving any unpushed work, e.g. with `git format-patch`).
 ## 2026-12-09: [Windows] MIT license, notices, READMEs, release prep
 
 - Repo-wide MIT `LICENSE` (holder: Tejlilboy) and `THIRD-PARTY-NOTICES.md`: Qt/PySide6 are
@@ -14,9 +27,7 @@ Entries for the Windows port are prefixed **[Windows]**.
   `windows/README.md` (install, pages, settings, privacy, uninstall, build). Clean screenshots in
   `windows/docs/`.
 - Privacy audit before going public: the built exe/installer contain no personal paths (PyInstaller
-  records relative paths only). Open before publishing: commit author name/email in all history,
-  Wi-Fi network name in `docs/screenshots/clock-sheet-system.png` (also in history), first name in
-  the greeting widget/README, GPL-2.0+ in the two plasmoid metadata files vs MIT.
+  records relative paths only). The open items it found were resolved before publishing (see above).
 ## 2026-12-09: [Windows] Renamed to Dropdeck (v0.2.0)
 
 - User picked "Dropdeck" (a deck of pages that drops down; more pages planned for their
