@@ -226,7 +226,7 @@ Item {
                                         radius: Math.min(width, height) * 0.3
                                         color: cell.isToday ? Mocha.surface2
                                              : cell.isSelected ? Mocha.surface0
-                                             : cell.containsMouse ? Qt.rgba(0.27, 0.28, 0.35, 0.55)
+                                             : cell.containsMouse ? Qt.rgba(0.3, 0.3, 0.3, 0.55)
                                              : "transparent"
                                         border.width: cell.isSelected && !cell.isToday ? 1.5 : 0
                                         border.color: Mocha.overlay0

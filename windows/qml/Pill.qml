@@ -58,11 +58,15 @@ Window {
             id: pill
             anchors.fill: parent
             radius: pillWin.radius
-            color: area.pressed ? Mocha.surface2 : area.containsMouse ? Mocha.surface1 : Mocha.surface0
+            color: area.pressed ? Mocha.surface1 : area.containsMouse ? Mocha.surface0 : Mocha.mantle
+            border.color: Mocha.surface1
+            border.width: 1
             Behavior on color { ColorAnimation { duration: Units.shortDuration } }
 
+            // Squares off the top corners and hides the top border (it meets the screen edge).
             Rectangle {
-                width: parent.width
+                x: 1
+                width: parent.width - 2
                 height: pillWin.radius
                 color: parent.color
             }

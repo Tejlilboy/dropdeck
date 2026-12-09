@@ -3,6 +3,16 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Neutral greys around #1c1c1c
+
+- User picked `#1c1c1c` (from a screenshot of their Windows UI) for the whole widget. The
+  Windows copy of `mocha.js` now has neutral greys (crust #141414, mantle #1c1c1c, base #242424,
+  surface0 #333333, surface1 #404040, surface2 #555555, overlay0 #6e6e6e, subtext0 #a8a8a8,
+  subtext1 #c0c0c0, text #dcdcdc); colour accents unchanged. **Diverges from the Linux copy on
+  purpose**: when syncing mocha.js from `clock-hub/`, keep these greys.
+- Pill: `#1c1c1c` with a 1 px `#404040` outline on the sides/bottom (lighter on hover).
+  Calendar hover tint made neutral too.
+
 ## 2026-12-09: [Windows] Fix flicker when the sheet opens
 
 - User saw a quick up/down flicker before the slide-down. Two causes: the first frame after
