@@ -3,6 +3,12 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Flat pill
+
+- User asked to drop the meniscus around the desktop pill: it's now just the grey tab, flush
+  with the top edge (square top corners, 8 px rounded bottom ones, no black surround or gap).
+  The sheet keeps its meniscus.
+
 ## 2026-12-09: [Windows] Grey highlights
 
 - Active-tab capsule is surface1 with light text; today's cell is surface2 with light text;
