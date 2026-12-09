@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 import uuid
+import webbrowser
 import winreg
 from pathlib import Path
 
@@ -27,7 +28,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 FROZEN = getattr(sys, "frozen", False)  # running as the installed ClockSheet.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "clocksheet"
@@ -361,16 +362,32 @@ def country_holidays(code: str, year: int) -> list[tuple[dt.date, str, bool]]:
     return [(day, name, True) for day, name in sorted(found.items())]
 
 
-def gh_available() -> bool:
-    """Whether a `gh` CLI exists on Windows or inside WSL (checked once, on first run)."""
-    if shutil.which("gh"):
-        return True
-    if not shutil.which("wsl.exe"):
-        return False
-    try:
-        return run(["wsl.exe", "-e", "bash", "-lc", "command -v gh"], 20).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+# Test switch: act like a PC whose only gh could be a Windows one (to try the GitHub setup guide).
+IGNORE_WSL_GH = os.environ.get("CLOCKSHEET_IGNORE_WSL_GH") == "1"
+
+
+def _registry_path() -> str:
+    """PATH as stored now, so a gh installed after this app started is found too."""
+    parts = []
+    for root, sub in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, sub) as key:
+                parts.append(os.path.expandvars(winreg.QueryValueEx(key, "Path")[0]))
+        except OSError:
+            pass
+    return os.pathsep.join(parts)
+
+
+def windows_gh() -> str | None:
+    found = shutil.which("gh") or shutil.which("gh", path=_registry_path())
+    if found:
+        return found
+    for p in (Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "GitHub CLI" / "gh.exe",
+              Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "GitHub CLI" / "gh.exe"):
+        if p.exists():
+            return str(p)
+    return None
 
 
 class AppSettings(QObject):
@@ -381,8 +398,7 @@ class AppSettings(QObject):
         super().__init__(parent)
         self._s = QSettings()
         self._autostart: bool | None = None
-        if self._s.value("showGitHub") is None:
-            self._s.setValue("showGitHub", gh_available())
+
 
     def _bool(self, key: str, default: bool) -> bool:
         v = self._s.value(key, default)
@@ -397,10 +413,12 @@ class AppSettings(QObject):
                       lambda self, v: self._put("use24h", bool(v)), notify=changed)
     country = Property(str, lambda self: str(self._s.value("country", "US")),
                        lambda self, v: self._put("country", str(v)), notify=changed)
-    showGitHub = Property(bool, lambda self: self._bool("showGitHub", False),
+    showGitHub = Property(bool, lambda self: self._bool("showGitHub", True),
                           lambda self, v: self._put("showGitHub", bool(v)), notify=changed)
     countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
     version = Property(str, lambda self: APP_VERSION, constant=True)
+    githubAllowed = Property(bool, lambda self: self._bool("githubAllowed", False),
+                             lambda self, v: self._put("githubAllowed", bool(v)), notify=changed)
 
     def _get_autostart(self) -> bool:
         if self._autostart is None:  # schtasks takes ~0.1 s, so only ask once
@@ -640,10 +658,19 @@ def run(argv: list[str], timeout: float = 30, stdin: bytes | None = None) -> sub
     return subprocess.run(argv, input=stdin, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
 
 
-def gh_argv(args: list[str]) -> list[str]:
-    if shutil.which("gh"):
-        return ["gh", *args]
+def gh_argv(args: list[str]) -> list[str] | None:
+    """How to run gh: Windows gh first, else the one inside WSL; None if neither can exist."""
+    exe = windows_gh()
+    if exe:
+        return [exe, *args]
+    if IGNORE_WSL_GH or not shutil.which("wsl.exe"):
+        return None
     return ["wsl.exe", "-e", "bash", "-lc", 'exec gh "$@"', "gh", *args]
+
+
+def gh_missing(r: subprocess.CompletedProcess) -> bool:
+    err = r.stderr.decode("utf-8", "replace").replace("\x00", "")
+    return r.returncode == 127 or "not found" in err or "not recognized" in err
 
 
 def parse_status(path: str, head: str, changed: int) -> dict:
@@ -662,15 +689,136 @@ class GitHub(QObject):
     failed = Signal(str)
     localReady = Signal(str)           # JSON: {repoName: {path, branch, changed, ahead, behind}}
     pushDone = Signal(str, bool, str)  # repoName, ok, message
+    setupChanged = Signal()
+    _copyRequested = Signal(str)       # from worker threads; copied on the GUI thread
 
     CACHE_MAX_AGE = 300  # s; unforced refreshes are answered from the cache below this age
     SCAN_MAX_AGE = 60    # s; each WSL scan wakes the WSL VM, so reuse recent results
 
-    def __init__(self, parent=None):
+    def __init__(self, settings: "AppSettings", parent=None):
         super().__init__(parent)
+        self._settings = settings
         self._fetching = False
         self._scanning = False
         self._last_scan: tuple[float, str, str] | None = None  # (time, owner, json)
+        # Setup guide: "" (not checked yet), checking, missing, installing, signedOut, signingIn, ready
+        self._setup = ""
+        self._setup_msg = ""
+        self._code = ""
+        self._login: subprocess.Popen | None = None
+        self._copyRequested.connect(self.copyText)
+
+    def _set_setup(self, state: str, message: str = "", code: str = "") -> None:
+        self._setup, self._setup_msg, self._code = state, message, code
+        self.setupChanged.emit()
+
+    # Nothing here touches GitHub CLI, its sign-in or your folders until the user allows it.
+    def _allowed(self) -> bool:
+        return self._settings.githubAllowed
+
+    allowed = Property(bool, _allowed, notify=setupChanged)
+    setupState = Property(str, lambda self: self._setup if self._allowed() else "consent", notify=setupChanged)
+
+    @Slot(bool)
+    def setAllowed(self, on: bool) -> None:
+        """Allow, or take back access; taking it back also forgets the cached GitHub data."""
+        self._settings.githubAllowed = bool(on)
+        if not on:
+            if self._login and self._login.poll() is None:
+                self._login.kill()
+            GITHUB_CACHE.unlink(missing_ok=True)
+            self._last_scan = None
+        self._set_setup("")
+    setupMessage = Property(str, lambda self: self._setup_msg, notify=setupChanged)
+    deviceCode = Property(str, lambda self: self._code, notify=setupChanged)
+
+    def _probe(self) -> str:
+        """missing / signedOut / ready, from `gh auth status`."""
+        argv = gh_argv(["auth", "status", "--hostname", "github.com"])
+        if argv is None:
+            return "missing"
+        try:
+            r = run(argv, 30)
+        except (OSError, subprocess.SubprocessError):
+            return "missing"
+        if gh_missing(r):
+            return "missing"
+        return "ready" if r.returncode == 0 else "signedOut"
+
+    @Slot()
+    def checkSetup(self) -> None:
+        if not self._allowed() or self._setup in ("checking", "installing", "signingIn"):
+            return
+        self._set_setup("checking")
+        self._thread(lambda: self._set_setup(self._probe()))
+
+    @Slot()
+    def installGh(self) -> None:
+        """Installs GitHub CLI with winget (Windows may show a permission prompt)."""
+        if not self._allowed() or self._setup == "installing":
+            return
+        winget = shutil.which("winget") or str(Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / "winget.exe")
+        if not Path(winget).exists():
+            self._set_setup("missing", "winget isn't available on this PC. Use the download page instead.")
+            return
+        self._set_setup("installing")
+
+        def work():
+            try:
+                r = run([winget, "install", "--id", "GitHub.cli", "-e", "--source", "winget", "--silent",
+                         "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], 900)
+                code = r.returncode
+            except (OSError, subprocess.SubprocessError) as e:
+                code = str(e)
+            if windows_gh():
+                state = self._probe()
+                self._set_setup(state)
+            else:
+                self._set_setup("missing", f"The install didn't finish (winget: {code}). "
+                                           "Try again, or use the download page.")
+        self._thread(work)
+
+    @Slot()
+    def signIn(self) -> None:
+        """`gh auth login --web`: shows a one-time code, the user approves it on github.com/login/device."""
+        if not self._allowed() or self._setup == "signingIn":
+            return
+        argv = gh_argv(["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https", "--skip-ssh-key"])
+        if argv is None:
+            self._set_setup("missing")
+            return
+        self._set_setup("signingIn", "Starting sign-in…")
+
+        def work():
+            try:
+                self._login = proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                                      stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+                for raw in proc.stdout:
+                    m = re.search(r"\b([A-Z0-9]{4}-[A-Z0-9]{4})\b", raw.decode("utf-8", "replace"))
+                    if m and not self._code:
+                        self._set_setup("signingIn", "", m.group(1))
+                        self._copyRequested.emit(m.group(1))
+                        webbrowser.open("https://github.com/login/device")
+                        show_toast("Sign in to GitHub", f"Paste code {m.group(1)} on the GitHub page "
+                                                        "(it's already copied), then approve.")
+                proc.wait()
+                ok = proc.returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                ok = False
+            self._login = None
+            if ok:
+                self._set_setup("ready")
+                show_toast("GitHub connected", "Your repositories are on the GitHub tab.")
+            elif self._setup == "signingIn":
+                self._set_setup("signedOut", "Sign-in didn't finish. Try again.")
+        self._thread(work)
+
+    @Slot()
+    def cancelSignIn(self) -> None:
+        proc = self._login
+        self._set_setup("signedOut")
+        if proc and proc.poll() is None:
+            proc.kill()
 
     @staticmethod
     def _thread(fn) -> None:
@@ -678,6 +826,8 @@ class GitHub(QObject):
 
     @Slot(result=str)
     def cached(self) -> str:
+        if not self._allowed():
+            return ""
         try:
             return GITHUB_CACHE.read_text(encoding="utf-8")
         except OSError:
@@ -685,7 +835,7 @@ class GitHub(QObject):
 
     @Slot(bool)
     def refresh(self, force: bool) -> None:
-        if self._fetching:
+        if self._fetching or not self._allowed():
             return
         try:
             fresh = time.time() - GITHUB_CACHE.stat().st_mtime < self.CACHE_MAX_AGE
@@ -698,17 +848,24 @@ class GitHub(QObject):
 
         def work():
             try:
-                r = run(gh_argv(["api", "graphql", "-f", f"query={GITHUB_QUERY}"]))
+                argv = gh_argv(["api", "graphql", "-f", f"query={GITHUB_QUERY}"])
+                if argv is None:
+                    self._set_setup("missing")
+                    self.failed.emit(GH_MISSING)
+                    return
+                r = run(argv)
                 out = r.stdout.decode("utf-8", "replace")
                 if r.returncode == 0 and out.strip():
                     GITHUB_CACHE.write_text(out, encoding="utf-8")
                     self.dataReady.emit(out)
                 else:
                     err = r.stderr.decode("utf-8", "replace").replace("\x00", "").strip()
-                    if r.returncode == 127 or "not found" in err or "not recognized" in err:
+                    if gh_missing(r):
+                        self._set_setup("missing")
                         self.failed.emit(GH_MISSING)
                     elif "auth login" in err:
-                        self.failed.emit("GitHub CLI isn't signed in: run  gh auth login  in a terminal.")
+                        self._set_setup("signedOut")
+                        self.failed.emit("GitHub CLI isn't signed in.")
                     else:
                         self.failed.emit(err.splitlines()[0] if err else "Couldn't reach GitHub.")
             except (OSError, subprocess.SubprocessError):
@@ -719,7 +876,7 @@ class GitHub(QObject):
 
     @Slot(str)
     def scanLocal(self, owner: str) -> None:
-        if self._scanning:
+        if self._scanning or not self._allowed():
             return
         if self._last_scan and self._last_scan[1] == owner and time.monotonic() - self._last_scan[0] < self.SCAN_MAX_AGE:
             self.localReady.emit(self._last_scan[2])
@@ -776,6 +933,8 @@ class GitHub(QObject):
 
     @Slot(str, str)
     def push(self, name: str, path: str) -> None:
+        if not self._allowed():
+            return
         argv = ["wsl.exe", "-e", "git", "-C", path, "push"] if path.startswith("/") else ["git", "-C", path, "push"]
 
         self._last_scan = None  # status changes after a push
@@ -905,7 +1064,7 @@ class Bridge(QObject):
         self._theme = Theme(self)
         self._stats = Stats(self)
         self._calendar = Calendar(self._settings, self)
-        self._github = GitHub(self)
+        self._github = GitHub(self._settings, self)
         self._hotkey_error = ""
         self._pill_hidden = False
         self._covered = False

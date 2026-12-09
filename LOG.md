@@ -3,6 +3,18 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] v0.1.1: GitHub asks permission first, guided setup
+
+- User flagged that quietly using an existing GitHub CLI sign-in is a privacy problem. Now nothing
+  touches gh, its sign-in, or the folder scan until the user clicks Allow on the GitHub tab
+  (setting `githubAllowed`, enforced in the Python GitHub class, not just the UI). Settings has
+  Revoke, which also deletes the cached GitHub data. The first run no longer probes for gh; the
+  tab is shown and starts at the permission screen.
+- Guided setup in the tab: 1 Allow, 2 Install GitHub CLI (winget, GitHub.cli), 3 Sign in
+  (`gh auth login --web`: the one-time code is shown, copied, the device page opens, and a toast
+  confirms). gh installed after the app started is found through the registry PATH.
+- Test switch: `CLOCKSHEET_IGNORE_WSL_GH=1` makes the app ignore the gh inside WSL, to walk
+  through the setup on a machine that already has it.
 ## 2026-12-09: [Windows] Installer build (exe), start with Windows setting
 
 - `windows/packaging/`: `build.ps1` (PyInstaller one-folder ClockSheet.exe, ~153 MB unpacked, then

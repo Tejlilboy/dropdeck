@@ -18,9 +18,11 @@ Port of the Linux top-edge clock sheet (Calendar / System / GitHub). See `../POR
 - Settings (gear next to the tabs): hotkey, 12/24-hour clock, holiday country, GitHub tab
   show/hide, colours (presets or your own hex values), and Quit. Stored in
   `HKCU\Software\local\clocksheet`.
-- GitHub: uses `gh` on Windows if installed, otherwise the logged-in `gh` inside WSL (install
-  it with `winget install GitHub.cli`, then `gh auth login`). Local clones are found in
-  `%USERPROFILE%` and the WSL home. The tab starts hidden when no `gh` is found.
+- GitHub: asks permission first; nothing touches GitHub CLI or your folders until you click
+  Allow (Settings → Revoke takes it back and deletes the cached data). The tab then guides you
+  through installing GitHub CLI and signing in with your browser. Uses `gh` on Windows if
+  installed, otherwise the one inside WSL; local clones are found in `%USERPROFILE%` and the WSL
+  home. `CLOCKSHEET_IGNORE_WSL_GH=1` ignores WSL's gh (to test the setup guide).
 
 ## Setup
 

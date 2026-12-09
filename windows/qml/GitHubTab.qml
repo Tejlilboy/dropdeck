@@ -26,6 +26,8 @@ Item {
     property string flash: ""
 
     readonly property int refreshMs: 60 * 1000
+    readonly property string setup: github.setupState
+    readonly property bool needsSetup: ["consent", "missing", "installing", "signedOut", "signingIn"].includes(setup)
     readonly property var repos: viewer ? viewer.repositories.nodes : []
     readonly property var repo: repos.length ? repos[Math.min(selected, repos.length - 1)] : null
     readonly property var repoLocal: repo ? local[repo.name] : undefined
@@ -84,6 +86,10 @@ Item {
     onActiveChanged: {
         now = Date.now();
         if (!active) return;
+        if (setup !== "ready") {  // first visit this session, or still being set up
+            github.checkSetup();
+            return;
+        }
         if (viewer) github.scanLocal(viewer.login);
         if (now - fetchedAt > refreshMs) refresh(false);
     }
@@ -92,6 +98,16 @@ Item {
         target: gh.github
         function onDataReady(json) { gh.apply(json); gh.fetchedAt = Date.now(); gh.loading = false; }
         function onFailed(msg) { gh.error = msg; gh.loading = false; }
+        function onSetupChanged() {
+            if (!gh.github.allowed) {  // access taken back: forget everything shown
+                gh.viewer = null; gh.local = ({}); gh.error = ""; gh.fetchedAt = 0;
+                return;
+            }
+            if (gh.setup === "" && gh.active) { gh.github.checkSetup(); return; }
+            if (gh.setup !== "ready" || !gh.active) return;
+            if (gh.viewer) gh.github.scanLocal(gh.viewer.login);
+            gh.refresh(gh.error !== "" || !gh.viewer);
+        }
         function onLocalReady(json) { gh.local = JSON.parse(json); }
         function onPushDone(name, ok, msg) {
             gh.pushing = "";
@@ -241,7 +257,8 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 visible: repoList.count === 0
-                text: gh.loading ? "Loading repositories…" : (gh.error || "No repositories")
+                text: gh.setup === "checking" ? "Checking GitHub CLI…"
+                      : gh.loading ? "Loading repositories…" : (gh.error || "No repositories")
                 color: gh.error ? theme.subtext0 : theme.overlay0
                 font.pixelSize: 12
             }
@@ -364,6 +381,157 @@ Item {
                             gh.showFlash("Copied " + gh.repo.name + " clone URL");
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // ── Setup guide: install GitHub CLI, sign in with the browser ───────────
+    Rectangle {
+        id: setupCard
+        anchors.fill: parent
+        visible: gh.needsSetup
+        radius: gh.cardRadius
+        color: theme.base
+        border.color: theme.surface0
+
+        readonly property int step: gh.setup === "consent" ? 1 : gh.setup === "missing" || gh.setup === "installing" ? 2 : 3
+
+        MouseArea { anchors.fill: parent; onWheel: wheel => wheel.accepted = true }
+
+        component Step: RowLayout {
+            id: stepRow
+            property int number
+            property string text
+            readonly property bool done: setupCard.step > number
+            readonly property bool current: setupCard.step === number
+            spacing: 6
+            Rectangle {
+                implicitWidth: 20; implicitHeight: 20; radius: 10
+                color: stepRow.current ? theme.surface1 : theme.crust
+                border.color: stepRow.current || stepRow.done ? theme.overlay0 : theme.surface0
+                Text {
+                    anchors.centerIn: parent
+                    text: stepRow.done ? "✓" : stepRow.number
+                    color: stepRow.done ? Mocha.green : stepRow.current ? theme.text : theme.overlay0
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+            }
+            Text {
+                text: stepRow.text
+                color: stepRow.current ? theme.text : theme.subtext0
+                font.pixelSize: 12
+                font.bold: stepRow.current
+            }
+        }
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 48, 440)
+            spacing: 12
+
+            RowLayout {
+                spacing: 10
+                Icon { name: "git-branch"; color: theme.accent; strokeWidth: 2.5; Layout.preferredWidth: 22; Layout.preferredHeight: 22 }
+                Text { text: "Connect GitHub"; color: theme.text; font.bold: true; font.pixelSize: 17 }
+            }
+
+            RowLayout {
+                spacing: 14
+                Step { number: 1; text: "Allow access" }
+                Step { number: 2; text: "Install GitHub CLI" }
+                Step { number: 3; text: "Sign in" }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: theme.subtext1
+                lineHeight: 1.15
+                text: ({
+                    consent: "This tab can show your recent repositories, commits and unpushed work. To do that, "
+                             + "Clock Sheet would use GitHub CLI on this PC, including a sign-in it may already have, "
+                             + "to read your repositories (and push only when you click Push), and look through your "
+                             + "user folder and WSL home for local copies. Nothing is sent anywhere except GitHub. "
+                             + "Nothing happens until you allow it, and you can take it back in Settings.",
+                    missing: "This tab shows your recent repositories, commits and unpushed work. It connects through "
+                             + "GitHub CLI, GitHub's free official tool, so your password never touches this app.",
+                    installing: "Installing GitHub CLI with winget. If Windows asks for permission, choose Yes. "
+                                + "This can take a minute.",
+                    signedOut: "GitHub CLI is installed. Sign in once with your browser; GitHub CLI keeps the "
+                               + "sign-in, and you can revoke it any time in your GitHub settings.",
+                    signingIn: gh.github.deviceCode
+                               ? "Your browser opened github.com/login/device. Paste this code there (it's already "
+                                 + "copied), then approve. This tab updates by itself."
+                               : "Starting sign-in…"
+                })[gh.setup] || ""
+            }
+
+            RowLayout {
+                visible: gh.setup === "signingIn" && gh.github.deviceCode !== ""
+                spacing: 10
+                Rectangle {
+                    implicitWidth: codeText.implicitWidth + 28
+                    implicitHeight: 40
+                    radius: 10
+                    color: theme.crust
+                    border.color: theme.surface1
+                    Text {
+                        id: codeText
+                        anchors.centerIn: parent
+                        text: gh.github.deviceCode
+                        color: theme.text
+                        font.family: "Consolas"
+                        font.pixelSize: 22
+                        font.bold: true
+                        font.letterSpacing: 2
+                    }
+                }
+                Chip {
+                    text: "Copy code"
+                    onClicked: { gh.github.copyText(gh.github.deviceCode); text = "Copied"; }
+                }
+                Chip {
+                    text: "Open page"
+                    onClicked: Qt.openUrlExternally("https://github.com/login/device")
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: text !== ""
+                wrapMode: Text.Wrap
+                text: gh.github.setupMessage
+                color: theme.text
+                font.bold: true
+                font.pixelSize: 12
+            }
+
+            RowLayout {
+                spacing: 6
+                Chip {
+                    selected: true
+                    text: ({ consent: "Allow", missing: "Install GitHub CLI", installing: "Installing…",
+                             signedOut: "Sign in with browser", signingIn: "Cancel" })[gh.setup] || ""
+                    enabled: gh.setup !== "installing"
+                    opacity: enabled ? 1 : 0.5
+                    onClicked: {
+                        if (gh.setup === "consent") gh.github.setAllowed(true);
+                        else if (gh.setup === "missing") gh.github.installGh();
+                        else if (gh.setup === "signedOut") gh.github.signIn();
+                        else if (gh.setup === "signingIn") gh.github.cancelSignIn();
+                    }
+                }
+                Chip {
+                    visible: gh.setup === "missing"
+                    text: "Download page"
+                    onClicked: Qt.openUrlExternally("https://cli.github.com")
+                }
+                Item { Layout.fillWidth: true }
+                Chip {
+                    text: "Hide this tab"
+                    onClicked: appSettings.showGitHub = false
                 }
             }
         }

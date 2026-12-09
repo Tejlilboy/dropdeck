@@ -173,7 +173,20 @@ Rectangle {
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "Needs the GitHub CLI (gh), signed in with \"gh auth login\"."
+                    text: "Your repos and commits. The tab walks you through connecting."
+                }
+                RowLayout {
+                    spacing: 6
+                    Text {
+                        text: panel.bridge.github.allowed ? "Access allowed" : "No access (asks first)"
+                        color: theme.subtext0
+                        font.pixelSize: 12
+                    }
+                    Chip {
+                        visible: panel.bridge.github.allowed
+                        text: "Revoke"
+                        onClicked: panel.bridge.github.setAllowed(false)
+                    }
                 }
 
                 Heading { text: "START WITH WINDOWS" }
