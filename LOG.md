@@ -3,6 +3,16 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Autostart via Task Scheduler
+
+- After a reboot the Startup-folder shortcut didn't start the app (status.txt never rewritten;
+  no Python crash). At that login the AMD driver reset the GPU several times (LiveKernelEvent
+  141 / amdfendr, 13:16:05–13:16:59) right when Startup-folder items run.
+- `install.ps1 -Startup` now registers a per-user logon task "Clock sheet" (20 s delay, restart
+  up to 5× every minute, no time limit) and removes the shortcut. Verified with Start-ScheduledTask.
+- A plain second start of `clocksheet.py` now does nothing (before it toggled the sheet), so a
+  duplicate autostart can't pop the sheet open.
+
 ## 2026-12-09: [Windows] Flat pill
 
 - User asked to drop the meniscus around the desktop pill: it's now just the grey tab, flush

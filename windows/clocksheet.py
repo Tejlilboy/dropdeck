@@ -3,6 +3,7 @@
 Open/close: Win+Alt+C, or click the clock pill at the top-center of the desktop.
 The pill hides while the active window covers it (maximized/fullscreen apps).
 From a shell, while it runs:  pythonw clocksheet.py --toggle | --open <tab> | --close | --quit
+(a plain second start does nothing, so a duplicate autostart is harmless)
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -632,9 +633,10 @@ def main() -> int:
     message = " ".join(a.lstrip("-") for a in sys.argv[1:])
     sock = QLocalSocket()
     sock.connectToServer(SERVER_NAME)
-    if sock.waitForConnected(300):  # already running: hand the command over
-        sock.write((message or "toggle").encode())
-        sock.waitForBytesWritten(1000)
+    if sock.waitForConnected(300):  # already running: hand the command over (a plain start does nothing)
+        if message:
+            sock.write(message.encode())
+            sock.waitForBytesWritten(1000)
         sock.disconnectFromServer()
         return 0
     if message == "quit":

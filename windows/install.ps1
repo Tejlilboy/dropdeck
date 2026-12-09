@@ -1,6 +1,7 @@
 # Copies windows/ to %LOCALAPPDATA%\clocksheet\app and (re)starts it from there.
 # Running from the \\wsl.localhost share would keep the WSL VM (~1 GB) alive all the time.
-# Run again after every change. -Startup also adds a shortcut to the Startup folder.
+# Run again after every change. -Startup also registers a logon task (Task Scheduler) that starts
+# it 20 s after login and retries; the Startup folder proved unreliable while the GPU driver resets.
 param([switch]$Startup)
 
 $root = "$env:LOCALAPPDATA\clocksheet"
@@ -16,10 +17,12 @@ robocopy $PSScriptRoot $app /MIR /XD __pycache__ /XF install.ps1 README.md requi
 Start-Process $pyw -ArgumentList "`"$app\clocksheet.py`""
 
 if ($Startup) {
-    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\Clock sheet.lnk")
-    $lnk.TargetPath = $pyw
-    $lnk.Arguments = "`"$app\clocksheet.py`""
-    $lnk.WorkingDirectory = $app
-    $lnk.Save()
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    $trigger.Delay = "PT20S"
+    $action = New-ScheduledTaskAction -Execute $pyw -Argument "`"$app\clocksheet.py`"" -WorkingDirectory $app
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName "Clock sheet" -Trigger $trigger -Action $action -Settings $settings -Force | Out-Null
+    Remove-Item "$([Environment]::GetFolderPath('Startup'))\Clock sheet.lnk" -ErrorAction SilentlyContinue
 }
 "Installed to $app"

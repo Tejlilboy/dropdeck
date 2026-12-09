@@ -33,7 +33,7 @@ Run it from a local copy, never from `\\wsl.localhost` (that keeps the WSL VM, ~
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\install.ps1            # copy + (re)start; rerun after changes
-powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Startup   # also start with Windows
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Startup   # also start at login (Task Scheduler: "Clock sheet")
 
 $py = "$env:LOCALAPPDATA\clocksheet\venv\Scripts\pythonw.exe"
 $app = "$env:LOCALAPPDATA\clocksheet\app\clocksheet.py"
