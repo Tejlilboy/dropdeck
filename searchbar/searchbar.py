@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import SLOT, ClassInfo, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import SLOT, ClassInfo, Property, QObject, QProcess, QTimer, QUrl, Signal, Slot
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
@@ -27,6 +27,25 @@ HERE = Path(__file__).resolve().parent
 STATUS_FILE = Path.home() / ".cache/searchbar-status.txt"
 SERVICE = "local.searchbar"
 COMPONENT = "searchbar"
+
+# GitHub tab: one GraphQL request through the already-logged-in `gh` CLI, cached on disk.
+GITHUB_CACHE = Path.home() / ".cache/clocksheet-github.json"
+GITHUB_QUERY = """
+query {
+  viewer {
+    login
+    contributionsCollection {
+      contributionCalendar {
+        totalContributions
+        weeks { contributionDays { date contributionCount contributionLevel weekday } }
+      }
+    }
+    repositories(first: 6, orderBy: {field: PUSHED_AT, direction: DESC}, ownerAffiliations: [OWNER]) {
+      nodes { name isPrivate pushedAt url primaryLanguage { name color } }
+    }
+  }
+}
+"""
 
 # Qt key codes. A modifier-only shortcut is stored as "<held modifier> | <released modifier key>",
 # so register both orders: hold Alt + release Meta, and hold Meta + release Alt.
@@ -61,11 +80,61 @@ def register_shortcuts() -> None:
         kglobalaccel("setShortcutKeys", ids, keys, str(SET_PRESENT))
 
 
+class GitHub(QObject):
+    """Fetches contributions + recent repos via `gh api graphql` without blocking the UI."""
+    dataReady = Signal(str)   # raw JSON
+    failed = Signal(str)      # short error message
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._proc: QProcess | None = None
+
+    @Slot(result=str)
+    def cached(self) -> str:
+        try:
+            return GITHUB_CACHE.read_text()
+        except OSError:
+            return ""
+
+    @Slot()
+    def refresh(self) -> None:
+        if self._proc is not None:
+            return  # already fetching
+        proc = QProcess(self)
+        proc.finished.connect(lambda code, _status: self._done(proc, code))
+        proc.errorOccurred.connect(lambda _err: self._done(proc, -1))
+        self._proc = proc
+        proc.start("gh", ["api", "graphql", "-f", f"query={GITHUB_QUERY}"])
+
+    def _done(self, proc: QProcess, code: int) -> None:
+        if self._proc is not proc:
+            return
+        self._proc = None
+        out = bytes(proc.readAllStandardOutput()).decode(errors="replace")
+        if code == 0 and out.strip():
+            GITHUB_CACHE.write_text(out)
+            self.dataReady.emit(out)
+        else:
+            err = bytes(proc.readAllStandardError()).decode(errors="replace").strip().splitlines()
+            self.failed.emit(err[0] if err else "Couldn't reach GitHub (is `gh` logged in?)")
+        proc.deleteLater()
+
+
 @ClassInfo({"D-Bus Interface": SERVICE})
 class Bridge(QObject):
     toggleRequested = Signal()
     queryRequested = Signal(str)
     toggleClockRequested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._github = GitHub(self)
+
+    def _get_github(self) -> QObject:
+        return self._github
+
+    # Not a slot, so it isn't exported over D-Bus; QML reads it as bridge.github.
+    github = Property(QObject, _get_github, constant=True)
 
     @Slot()
     def toggle(self) -> None:

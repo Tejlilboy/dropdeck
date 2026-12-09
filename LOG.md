@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, why, and anything left open.
 
+## 2026-12-09: GitHub tab on the clock sheet
+
+- New third tab (sheet only; the panel's fallback popup still has 2 tabs): contribution heatmap
+  (Mocha greens, month labels, hover a square for its count, total + streak) and the 6 most
+  recently pushed repos (lock icon for private, language, "pushed X ago"; click opens browser).
+- Data: one `gh api graphql` call from Python (async QProcess), cached to
+  `~/.cache/clocksheet-github.json`; refresh on tab open (max every 5 min) or the ↻ button.
+- Tab switcher width now scales with the number of tabs.
+- Note: today's commits show 0 contributions because GitHub only counts private-repo commits
+  if "Include private contributions" is enabled on the user's profile.
+
 ## 2026-12-09: Moved repo to ~/Documents/projects
 
 - Renamed `~/Documents/test` → `~/Documents/projects` (user's request). Updated paths in

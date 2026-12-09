@@ -20,6 +20,9 @@ Garuda Linux, KDE Plasma 6.8, **Wayland**, Qt 6.12, PySide6 (system package). Lo
   `Main.qml` (bottom search bar, KRunner results via `org.kde.milou` ResultsModel, Meta+Alt) and
   `ClockSheet.qml` (top sheet, Meta+C). Registers shortcuts with kglobalaccel via `gdbus`.
   Writes `~/.cache/searchbar-status.txt` ("OK" or QML errors) 5s after start.
+  `GitHubTab.qml` (3rd sheet tab, sheet-only): contributions heatmap + recent repos from one
+  `gh api graphql` call made by the `GitHub` QObject (`bridge.github`, not exported on D-Bus);
+  cached in `~/.cache/clocksheet-github.json`, refreshed on tab open at most every 5 min.
   `searchbar/mocha.js` is a copy of `clock-hub/contents/ui/mocha.js`; keep them in sync.
 - `widget-check.sh`: login health check (autostart). Notifies on breakage.
 - Outside repo: Panel Colorizer preset `~/.config/panel-colorizer/presets/Mokka Carbon No Border/`

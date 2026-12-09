@@ -14,7 +14,7 @@ Rectangle {
     readonly property real pad: 3
     readonly property real segmentWidth: (width - pad * 2) / Math.max(1, count)
 
-    implicitWidth: Kirigami.Units.gridUnit * 12
+    implicitWidth: Kirigami.Units.gridUnit * 6 * Math.max(1, count)
     implicitHeight: Kirigami.Units.gridUnit * 1.9
     radius: height / 2
     color: Mocha.crust

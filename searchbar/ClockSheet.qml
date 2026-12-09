@@ -204,7 +204,8 @@ Window {
                     id: tabs
                     tabs: [
                         { text: "Calendar", icon: "view-calendar-symbolic" },
-                        { text: "System", icon: "speedometer-symbolic" }
+                        { text: "System", icon: "speedometer-symbolic" },
+                        { text: "GitHub", icon: "vcs-branch-symbolic" }
                     ]
                     Component.onCompleted: {
                         const saved = settings.lastTab;
@@ -225,6 +226,11 @@ Window {
                 }
                 StatsTab {
                     active: win.visible && tabs.currentIndex === 1
+                }
+                GitHubTab {
+                    github: win.bridge.github
+                    active: win.visible && tabs.currentIndex === 2
+                    cardRadius: win.cardRadius
                 }
             }
         }
