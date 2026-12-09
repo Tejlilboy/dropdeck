@@ -44,6 +44,9 @@ PRESET="$HOME/.config/panel-colorizer/presets/Mokka Carbon No Border/settings.js
 [[ -s "$PRESET" ]] || problems+=("No-border panel preset file is missing (outlines will come back).")
 grep -q 'Mokka Carbon No Border' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" \
     || problems+=("Panel Colorizer no longer uses the no-border preset (outlines will come back).")
+RAISED="$HOME/.config/panel-colorizer/presets/Mokka Top Panel Raised/settings.json"
+[[ -s "$RAISED" ]] && grep -q 'Mokka Top Panel Raised' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" \
+    || problems+=("Top bar no longer uses the 'Mokka Top Panel Raised' preset (items will drop 2px).")
 
 # ── Clock Hub: still in the panel, and no QML errors since plasmashell started ─
 if ! grep -q '^plugin=local.clockhub$' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"; then
