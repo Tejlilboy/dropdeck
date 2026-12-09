@@ -64,6 +64,7 @@ grey_ok=1
 [[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == "Mokka-Grey" ]] || grey_ok=0
 [[ "$(kreadconfig6 --group General --key ColorScheme)" == "MokkaGrey" ]] || grey_ok=0
 [[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)" == "__aurorae__svg__CatppuccinMocha-Grey" ]] || grey_ok=0
+[[ "$(kreadconfig6 --group Icons --key Theme)" == "Tela-circle-grey-dark" ]] || grey_ok=0
 grep -q '^theme=MokkaGrey$' "$HOME/.config/Kvantum/kvantum.kvconfig" 2>/dev/null || grey_ok=0
 grep -q '^gtk-theme-name=Catppuccin-Grey-Dark$' "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null || grey_ok=0
 for d in "$HOME/.local/share/plasma/desktoptheme/Mokka-Grey" "$HOME/.config/Kvantum/MokkaGrey" \

@@ -11,8 +11,8 @@ Entries for the Windows port are prefixed **[Windows]**.
   `MokkaGrey`, colour scheme `MokkaGrey`, window borders `CatppuccinMocha-Grey` (also the top bar
   window-buttons applet), GTK `Catppuccin-Grey-Dark`, cursor `catppuccin-mocha-light-cursors`.
 - Left alone on purpose: pinks, `#ff00ff` SVG layout markers, Konsole's ANSI magenta.
-- Icons: Tela-circle-dracula has purple folders. Needs `sudo pacman -S tela-circle-icon-theme-grey`
-  (official repo), then re-run the script; it switches to `Tela-circle-grey-dark` when present.
+- Icons: Tela-circle-dracula had purple folders. User installed `tela-circle-icon-theme-grey`; the
+  script switches to `Tela-circle-grey-dark` (now active, and checked by the health check).
 - Backups of the previous settings: `~/.config/theme-backup-before-grey/`.
 - Health check warns if any of these themes stops being selected (e.g. Mokka global theme re-applied).
 
