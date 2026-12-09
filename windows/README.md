@@ -1,77 +1,120 @@
-# Dropdeck (Windows 11)
+# Dropdeck for Windows
 
-A deck of pages that drops from the top edge of the screen (Calendar / System / GitHub, more to
-come). Started as the Windows port of the Linux top-edge clock sheet in `../clock-hub`; see
-`../PORTING-WINDOWS.md`. Called Clock Sheet up to v0.1.1; v0.2.0 moves its settings, events and
-startup task over by itself.
+A deck of pages that drops down from the top edge of your screen: a calendar with your own
+events and reminders, live system stats, and your GitHub work. Press a hotkey, take a look,
+press Esc. More pages are on the way.
 
-- **Win+Alt+C** (changeable in settings) toggles the sheet (over anything, including fullscreen apps). Esc or clicking
-  elsewhere closes it; Left/Right or Ctrl+Tab switch tabs; the last tab is remembered.
-- A small black/grey clock pill sits at the top-center of the desktop; click it to open the
-  sheet. It slides away after 10 s without the mouse near it and while the active window covers
-  that spot (maximized or fullscreen apps); moving the mouse to the top-center brings it back.
-- Kept light: the sheet is only created when opened and destroyed 30 s after closing; clocks tick
-  once a minute; stats sample only while the System tab is visible; GitHub/WSL calls only while
-  the GitHub tab is visible (cached 5 min, local scan 1 min).
-- System tab on this PC: CPU, GPU (RX 7800 XT, via performance counters), VRAM, RAM. Wi-Fi and
-  Battery pills only appear on machines that have them. CPU/GPU temperatures aren't readable
-  on Windows without extra tools, so they're not shown.
-- Calendar: ISO week numbers, Julian dates, public holidays for the chosen country, and your own
-  events (click a day) with Windows reminder toasts.
-- Settings (gear next to the tabs): hotkey, 12/24-hour clock, holiday country, GitHub tab
-  show/hide, colours (presets or your own hex values), and Quit. Stored in
-  `HKCU\Software\Dropdeck\Dropdeck`.
-- GitHub: asks permission first; nothing touches GitHub CLI or your folders until you click
-  Allow (Settings → Revoke takes it back and deletes the cached data). The tab then guides you
-  through installing GitHub CLI and signing in with your browser. Uses `gh` on Windows if
-  installed, otherwise the one inside WSL; local clones are found in `%USERPROFILE%` and the WSL
-  home. `DROPDECK_IGNORE_WSL_GH=1` ignores WSL's gh (to test the setup guide).
+![Calendar page](docs/calendar.png)
 
-## Setup
+| | |
+|---|---|
+| ![System page](docs/system.png) | ![Settings](docs/settings.png) |
 
-Needs a regular Windows CPython 3.11+ (not MSYS2's) with PySide6-Essentials, psutil and holidays. The venv lives
-outside the repo, in `%LOCALAPPDATA%\Dropdeck\venv`:
+## Install
 
-```powershell
-py -3.12 -m venv "$env:LOCALAPPDATA\Dropdeck\venv"
-& "$env:LOCALAPPDATA\Dropdeck\venv\Scripts\python.exe" -m pip install -r windows\requirements.txt
-```
+1. Download `Dropdeck-Setup-<version>.exe` from the
+   [latest release](https://github.com/Tejlilboy/dropdeck/releases/latest).
+2. Run it. It installs just for your account (no admin), to `%LOCALAPPDATA%\Programs\Dropdeck`.
+   - Windows may show **"Windows protected your PC"** because the installer isn't code-signed.
+     Click **More info** → **Run anyway**.
+3. Press **Win+Alt+C**, or click the small clock at the top-center of your desktop.
 
-## Install / run / control
+Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 
-Run it from a local copy, never from `\\wsl.localhost` (that keeps the WSL VM, ~1 GB, awake):
+## Using it
 
-```powershell
-powershell -ExecutionPolicy Bypass -File windows\install.ps1            # copy + (re)start; rerun after changes
-powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Startup   # also start at login (Task Scheduler: "Dropdeck")
+- **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc** or
+  clicking elsewhere closes it. **Left/Right** or **Ctrl+Tab** switch pages; it remembers the
+  last one.
+- **The pill:** a small clock at the top-center of the desktop. Click it to open the deck. It
+  slides away after 10 s without the mouse nearby and whenever a maximized or fullscreen
+  window covers that spot; move the mouse to the top-center to bring it back.
+- **Start menu → Dropdeck** also opens it.
 
-$py = "$env:LOCALAPPDATA\clocksheet\venv\Scripts\pythonw.exe"
-$app = "$env:LOCALAPPDATA\Dropdeck\app\dropdeck.py"
-& $py $app --open 1   # open on a tab (0 Calendar, 1 System, 2 GitHub); also --toggle, --close
-& $py $app --quit
-```
+### Pages
 
-Uninstall (quits it, removes the logon task, settings, toast id and `%LOCALAPPDATA%\Dropdeck`;
-`-KeepEvents` keeps your events):
+- **Calendar:** month view with week numbers and day-of-year, public holidays for your country,
+  and your own events. Click a day to add one: title, time or all-day, description and a Windows
+  reminder (5 min to 1 day before). Reminders show as normal Windows notifications; ones missed
+  while the PC was off still fire if they're less than an hour late.
+- **System:** CPU, GPU and video memory (from Windows performance counters), RAM, swap, disk,
+  network, uptime, and Wi-Fi and battery on machines that have them.
+- **GitHub:** your recently pushed repositories, latest commits, and which local copies have
+  unpushed or uncommitted work, with a one-click Push. See [Privacy](#privacy).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
-```
+### Settings
 
-Startup problems are written to `%LOCALAPPDATA%\Dropdeck\status.txt` ("OK" when fine).
-Fonts: drop `.ttf`/`.otf` files (e.g. Inter) into `windows/fonts/` to use them; otherwise
-Segoe UI Variable is used.
+The gear next to the page tabs:
 
-## Installer (Dropdeck-Setup.exe)
+- hotkey (any of Win/Ctrl/Alt/Shift plus a letter, digit or F1–F12)
+- 12 or 24-hour clock
+- holiday country (26 countries, or none)
+- GitHub page: show/hide, and revoke access
+- colours: Neutral, Catppuccin, Black and Light presets, or pick each colour yourself
+- start with Windows, and Quit
 
-`packaging\build.ps1` freezes the app with PyInstaller (no Python needed on the target PC) and
-wraps it with Inno Setup 6 into `Dropdeck-Setup-<version>.exe`: per-user install to
-`%LOCALAPPDATA%\Programs\Dropdeck` (no admin), Start menu entry, optional start with Windows
-(the same logon task; also switchable in settings), and an Apps & Features uninstaller that asks
-whether to keep your events. Bump `APP_VERSION` in `dropdeck.py` for a new version.
+## Privacy
+
+- Everything stays on your PC: events in `%LOCALAPPDATA%\Dropdeck`, settings in
+  `HKCU\Software\Dropdeck`. Nothing is uploaded and there's no telemetry.
+- **The GitHub page asks first.** Until you click **Allow**, Dropdeck doesn't run GitHub CLI,
+  doesn't read any existing GitHub sign-in, and doesn't look through your folders. After you
+  allow it:
+  - it uses [GitHub CLI](https://cli.github.com) (GitHub's official tool) to read your
+    repositories. If GitHub CLI isn't installed or signed in, the page walks you through it:
+    install with one click, then sign in with your browser using a one-time code. Your password
+    never goes through Dropdeck.
+  - it looks for local copies of your repositories in your user folder (and your WSL home, if you
+    use WSL) to show their sync status.
+  - **Settings → Revoke** takes access back and deletes the cached GitHub data. To cut GitHub CLI
+    off entirely, revoke "GitHub CLI" at GitHub → Settings → Applications.
+
+## Uninstall
+
+**Settings → Apps → Installed apps → Dropdeck → Uninstall.** It removes the app, the startup
+entry and your settings, and asks whether to delete your calendar events too.
+
+## Building from source
+
+The app is Python + Qt Quick (PySide6): `dropdeck.py` (Windows integration: hotkey, pill
+visibility, stats, events and reminders, GitHub, settings, theme) and `qml/` (the UI).
+
+**Installer:** needs [uv](https://docs.astral.sh/uv/) and
+[Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\packaging\build.ps1    # -ExeOnly skips the installer
 ```
 
-Output goes to `%LOCALAPPDATA%\dropdeck-build\out`.
+It freezes the app with PyInstaller (no Python needed on the target PC), adds the license files,
+and writes `Dropdeck-Setup-<version>.exe` to `%LOCALAPPDATA%\dropdeck-build\out`. Bump
+`APP_VERSION` in `dropdeck.py` for a new version.
+
+**Running from source while developing:** create a venv with a regular Windows CPython 3.11+
+(not MSYS2's) at `%LOCALAPPDATA%\Dropdeck\venv` and install `requirements.txt`. Then
+`install.ps1` copies `windows/` to `%LOCALAPPDATA%\Dropdeck\app` and starts it from there.
+(If your checkout lives in WSL, running straight from `\\wsl.localhost` would keep the WSL VM
+awake.)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1            # copy + (re)start; rerun after changes
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Startup   # also start at login
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1          # remove the dev copy (-KeepEvents keeps events)
+```
+
+**Command line** (installed: `Dropdeck.exe`; from source: `pythonw dropdeck.py`):
+`--toggle`, `--open <page>` (0 Calendar, 1 System, 2 GitHub), `--close`, `--quit`,
+`--autostart on|off`.
+
+Other notes:
+- Startup problems are written to `%LOCALAPPDATA%\Dropdeck\status.txt` ("OK" when fine).
+- Fonts: drop `.ttf`/`.otf` files (e.g. Inter) into `windows/fonts/` to use them instead of
+  Segoe UI Variable.
+- `DROPDECK_IGNORE_WSL_GH=1` makes the app ignore GitHub CLI inside WSL, to test the GitHub setup
+  guide on a machine that already has it.
+- CPU/GPU temperatures aren't shown: Windows doesn't expose them without extra drivers.
+
+## License
+
+MIT; see [`../LICENSE`](../LICENSE). Bundled components keep their own licenses; see
+[`../THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md).

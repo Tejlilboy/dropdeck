@@ -17,7 +17,7 @@ if (-not $uv) { $uv = "$env:USERPROFILE\.local\bin\uv.exe" }
 if (-not (Test-Path $uv)) { throw "uv not found; install it first." }
 
 New-Item -ItemType Directory -Force $root | Out-Null
-robocopy $windows $src /MIR /XD __pycache__ packaging /XF *.ps1 README.md /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $windows $src /MIR /XD __pycache__ packaging docs /XF *.ps1 README.md /NFL /NDL /NJH /NJS /NP | Out-Null
 
 if (-not (Test-Path $py)) { & $uv venv --python 3.12 $venv; if ($LASTEXITCODE) { throw "uv venv failed" } }
 & $uv pip install --python $py -r "$src\requirements.txt" "pyinstaller>=6.10"
@@ -32,6 +32,25 @@ $pyiArgs = @("--noconfirm", "--clean", "--windowed", "--name", "Dropdeck", "--ic
 if (Test-Path "$src\fonts") { $pyiArgs += @("--add-data", "$src\fonts;fonts") }
 & $py -m PyInstaller @pyiArgs "$src\dropdeck.py"
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
+
+# Licenses shipped with the app: ours, the notices, the GPL/LGPL texts (Qt/PySide6 are LGPL-3.0)
+# and each bundled package's own license file.
+$lic = "$root\dist\Dropdeck\licenses"
+New-Item -ItemType Directory -Force $lic | Out-Null
+$repo = Split-Path $windows
+Copy-Item "$repo\LICENSE" "$lic\Dropdeck-LICENSE.txt"
+Copy-Item "$repo\THIRD-PARTY-NOTICES.md" "$lic\THIRD-PARTY-NOTICES.md"
+Copy-Item "$here\licenses\*.txt" $lic
+$site = "$venv\Lib\site-packages"
+foreach ($pkg in "pyside6_essentials", "shiboken6", "psutil", "holidays", "python_dateutil", "tzdata") {
+    $info = Get-ChildItem $site -Directory -Filter "$pkg-*.dist-info" | Select-Object -First 1
+    if (-not $info) { throw "no dist-info for $pkg" }
+    Get-ChildItem $info.FullName -Recurse -File | Where-Object Name -match '^(LICEN[CS]E|COPYING|NOTICE)|LicenseRef' |
+        ForEach-Object { Copy-Item $_.FullName "$lic\$pkg-$($_.Name)" }
+}
+$pyHome = & $py -c "import sys; print(sys.base_prefix)"
+Copy-Item "$pyHome\LICENSE.txt" "$lic\Python-LICENSE.txt"
+
 "Built $root\dist\Dropdeck\Dropdeck.exe (v$version)"
 if ($ExeOnly) { return }
 

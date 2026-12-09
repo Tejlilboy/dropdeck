@@ -3,6 +3,20 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] MIT license, notices, READMEs, release prep
+
+- Repo-wide MIT `LICENSE` (holder: Tejlilboy) and `THIRD-PARTY-NOTICES.md`: Qt/PySide6 are
+  LGPL-3.0 (shipped as separate replaceable DLLs), plus Python, psutil, holidays, dateutil,
+  tzdata, Lucide (ISC), Catppuccin (MIT); Garuda logo excluded. `build.ps1` now puts these, the
+  GPL/LGPL texts (`windows/packaging/licenses/`) and each package's license file into the app's
+  `licenses` folder.
+- New root README (Dropdeck front page; Linux table kept as it was) and a user-facing
+  `windows/README.md` (install, pages, settings, privacy, uninstall, build). Clean screenshots in
+  `windows/docs/`.
+- Privacy audit before going public: the built exe/installer contain no personal paths (PyInstaller
+  records relative paths only). Open before publishing: commit author name/email in all history,
+  Wi-Fi network name in `docs/screenshots/clock-sheet-system.png` (also in history), first name in
+  the greeting widget/README, GPL-2.0+ in the two plasmoid metadata files vs MIT.
 ## 2026-12-09: [Windows] Renamed to Dropdeck (v0.2.0)
 
 - User picked "Dropdeck" (a deck of pages that drops down; more pages planned for their
