@@ -202,12 +202,12 @@ ColumnLayout {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: Math.min(width, height) * 0.3
-                                    color: cell.isToday ? Mocha.mauve
+                                    color: cell.isToday ? Mocha.surface2
                                          : cell.isSelected ? Mocha.surface0
                                          : cell.containsMouse ? Qt.rgba(0.27, 0.28, 0.35, 0.55)
                                          : "transparent"
                                     border.width: cell.isSelected && !cell.isToday ? 1.5 : 0
-                                    border.color: Mocha.mauve
+                                    border.color: Mocha.overlay0
                                     Behavior on color { ColorAnimation { duration: Units.shortDuration } }
                                 }
 
@@ -225,7 +225,7 @@ ColumnLayout {
                                             delegate: Rectangle {
                                                 required property int index
                                                 width: 5; height: 5; radius: 2.5
-                                                color: cell.isToday ? Mocha.crust : calTab.eventColor(cell.events[index])
+                                                color: cell.isToday ? Mocha.text : calTab.eventColor(cell.events[index])
                                             }
                                         }
                                     }
@@ -234,7 +234,7 @@ ColumnLayout {
                                         text: cell.date.getDate()
                                         font.bold: true
                                         font.pixelSize: Math.min(cell.height * 0.36, Units.gridUnit * 1.05)
-                                        color: cell.isToday ? Mocha.crust : Mocha.text
+                                        color: Mocha.text
                                     }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
@@ -243,7 +243,7 @@ ColumnLayout {
                                         elide: Text.ElideRight
                                         text: cell.sub
                                         font.pixelSize: Math.min(cell.height * 0.2, Units.smallFont)
-                                        color: cell.isToday ? Mocha.mantle : Mocha.subtext0
+                                        color: cell.isToday ? Mocha.subtext1 : Mocha.subtext0
                                     }
                                 }
                             }

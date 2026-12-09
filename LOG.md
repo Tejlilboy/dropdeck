@@ -3,6 +3,11 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Grey highlights
+
+- Active-tab capsule is surface1 with light text; today's cell is surface2 with light text;
+  selected-day outline is overlay0. No mauve left in the sheet except event dots.
+
 ## 2026-12-09: [Windows] Text is black/grey/white only
 
 - User: "black and grey only for any text, symbols are fine as is". All coloured text (header
