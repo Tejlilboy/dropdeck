@@ -129,7 +129,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         text: gauge.label
         font.bold: true
-        color: gauge.fillColor
+        color: Mocha.subtext1
     }
     Text {
         Layout.alignment: Qt.AlignHCenter

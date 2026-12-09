@@ -138,7 +138,7 @@ Window {
                         Layout.preferredHeight: 15
                         verticalAlignment: Text.AlignVCenter
                         text: Qt.formatDate(clockHub.today, "dddd, MMMM d")
-                        color: Mocha.mauve
+                        color: Mocha.subtext0
                         font.pixelSize: 13
                         font.bold: true
                     }

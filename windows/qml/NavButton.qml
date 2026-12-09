@@ -39,6 +39,6 @@ MouseArea {
         anchors.centerIn: parent
         text: btn.label
         font.bold: true
-        color: btn.containsMouse ? Mocha.mauve : Mocha.subtext1
+        color: btn.containsMouse ? Mocha.text : Mocha.subtext1
     }
 }

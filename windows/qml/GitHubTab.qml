@@ -130,7 +130,7 @@ Item {
             }
             Text {
                 text: act.text
-                color: act.containsMouse ? Mocha.mauve : Mocha.subtext1
+                color: act.containsMouse ? Mocha.text : Mocha.subtext1
                 font.pixelSize: 11
                 font.bold: true
             }
@@ -193,7 +193,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: repoRow.modelData.name
-                            color: repoRow.isSel ? Mocha.mauve : Mocha.text
+                            color: repoRow.isSel ? Mocha.text : Mocha.subtext1
                             font.bold: true
                             elide: Text.ElideRight
                         }
@@ -242,7 +242,7 @@ Item {
                 wrapMode: Text.Wrap
                 visible: repoList.count === 0
                 text: gh.loading ? "Loading repositories…" : (gh.error || "No repositories")
-                color: gh.error ? Mocha.red : Mocha.overlay0
+                color: gh.error ? Mocha.subtext0 : Mocha.overlay0
                 font.pixelSize: 12
             }
         }
@@ -266,14 +266,14 @@ Item {
                     spacing: 8
                     Text {
                         text: gh.repo ? gh.repo.name : "—"
-                        color: Mocha.mauve
+                        color: Mocha.text
                         font.bold: true
                     }
                     Text {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: gh.flash || gh.syncSentence(gh.repoLocal)
-                        color: gh.flash ? Mocha.text : gh.syncInfo(gh.repoLocal).color
+                        color: gh.flash ? Mocha.text : Mocha.subtext0
                         font.pixelSize: 12
                     }
                     Action {
@@ -316,7 +316,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: commitRow.modelData.messageHeadline
-                                color: commitRow.containsMouse ? Mocha.mauve : Mocha.subtext1
+                                color: commitRow.containsMouse ? Mocha.text : Mocha.subtext1
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
                             }

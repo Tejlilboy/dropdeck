@@ -122,7 +122,7 @@ ColumnLayout {
                         Layout.preferredWidth: 1
                         horizontalAlignment: Text.AlignHCenter
                         text: Qt.locale().dayName(weekday, Locale.ShortFormat)
-                        color: weekday === 0 || weekday === 6 ? Mocha.pink : Mocha.subtext0
+                        color: weekday === 0 || weekday === 6 ? Mocha.text : Mocha.subtext0
                         font.bold: true
                         font.pixelSize: Units.smallFont
                     }
@@ -274,7 +274,7 @@ ColumnLayout {
                     text: calTab.sameDay(calTab.selectedDate, calTab.hub.today)
                           ? "Today"
                           : Qt.formatDate(calTab.selectedDate, "dddd, MMMM d")
-                    color: Mocha.mauve
+                    color: Mocha.text
                     font.bold: true
                 }
                 Text {

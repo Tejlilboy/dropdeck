@@ -3,6 +3,14 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Text is black/grey/white only
+
+- User: "black and grey only for any text, symbols are fine as is". All coloured text (header
+  date, weekend names, "Today", gauge labels, repo names, sync sentence, hover colours, error)
+  now uses Mocha text/subtext/overlay. Icons, dots, sync badges, gauge fills and the mauve
+  highlights (tab capsule, today cell) are unchanged.
+- Added a Startup-folder shortcut ("Clock sheet.lnk") after the user rebooted and it was gone.
+
 ## 2026-12-09: [Windows] Grey pill, pill auto-hide, much lighter footprint
 
 - Pill is now black/grey (mantle tab, surface0 pill, light text; user: theme is black/grey/white).
