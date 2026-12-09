@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what changed, why, and anything left open.
 
+## 2026-12-09: Moved repo to ~/Documents/projects
+
+- Renamed `~/Documents/test` → `~/Documents/projects` (user's request). Updated paths in
+  `widget-check.sh`, `searchbar/searchbar.py`, and both autostart entries
+  (`~/.config/autostart/local.searchbar.desktop`, `local.widget-check.desktop`).
+- Verified: search bar restarted from the new path, status OK, `widget-check.sh --now` passes.
+- Pending: push to a private GitHub repo (`kde-desktop-widgets`). Needs the user to run
+  `sudo pacman -S github-cli` and `gh auth login` first (no gh, no SSH key on this machine).
+
 ## 2026-12-09: Initial build (one long session)
 
 **Clock Hub (panel clock)**

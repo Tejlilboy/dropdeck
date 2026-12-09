@@ -5,10 +5,10 @@
 # this pops up a notification with the error instead of failing silently.
 #
 # Runs automatically at login (via ~/.config/autostart/local.widget-check.desktop).
-# Run by hand any time with:  ~/Documents/test/widget-check.sh --now
+# Run by hand any time with:  ~/Documents/projects/widget-check.sh --now
 
 LOG="$HOME/.cache/widget-check.log"
-SEARCHBAR="$HOME/Documents/test/searchbar/searchbar.py"
+SEARCHBAR="$HOME/Documents/projects/searchbar/searchbar.py"
 problems=()
 
 [[ "$1" == "--now" ]] || sleep 45   # let Plasma and autostart apps finish starting

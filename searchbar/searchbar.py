@@ -23,7 +23,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
 HERE = Path(__file__).resolve().parent
-# Read by ~/Documents/test/widget-check.sh: "OK", or the QML problems seen at startup.
+# Read by ~/Documents/projects/widget-check.sh: "OK", or the QML problems seen at startup.
 STATUS_FILE = Path.home() / ".cache/searchbar-status.txt"
 SERVICE = "local.searchbar"
 COMPONENT = "searchbar"
