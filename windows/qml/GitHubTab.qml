@@ -123,7 +123,7 @@ Item {
             spacing: 5
             Icon {
                 name: act.iconName
-                color: act.containsMouse ? Mocha.mauve : Mocha.subtext0
+                color: act.containsMouse ? Mocha.accent : Mocha.subtext0
                 strokeWidth: 2.5
                 Layout.preferredWidth: 13
                 Layout.preferredHeight: 13

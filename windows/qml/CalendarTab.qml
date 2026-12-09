@@ -32,7 +32,7 @@ Item {
         const y = cache[d.getFullYear()];
         return (y && y[iso(d)]) || [];
     }
-    function eventColor(ev) { return ev.kind === "user" ? Mocha.blue : ev.federal ? Mocha.mauve : Mocha.teal; }
+    function eventColor(ev) { return ev.kind === "user" ? Mocha.blue : ev.federal ? Mocha.accent : Mocha.teal; }
     function eventTime(ev) {
         if (ev.kind !== "user") return "Holiday";
         if (ev.allDay) return "All day";

@@ -30,7 +30,7 @@ MouseArea {
         height: width
         name: btn.iconName
         strokeWidth: 2.5
-        color: btn.containsMouse ? Mocha.mauve : Mocha.subtext1
+        color: btn.containsMouse ? Mocha.accent : Mocha.subtext1
     }
 
     Text {
