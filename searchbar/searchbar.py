@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Bottom-center search bar for KDE Plasma (Wayland), powered by KRunner's search engine.
+
+Stays running in the background (started at login). Toggle it with:
+  * Alt+Meta  (registered as a KDE global shortcut; change it in System Settings > Shortcuts > "Search Bar")
+  * qdbus6 local.searchbar / local.searchbar.toggle
+Open with text prefilled:
+  * qdbus6 local.searchbar / local.searchbar.query "firefox"
+
+Also hosts the clock sheet (calendar + system stats) that drops from the top edge when the
+Clock Hub pill in the panel is clicked, or with:
+  * Meta+C  (KDE global shortcut "Toggle Clock Sheet", changeable in System Settings > Shortcuts)
+  * qdbus6 local.searchbar / local.searchbar.toggleClock
+"""
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import SLOT, ClassInfo, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtDBus import QDBusConnection, QDBusInterface
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+
+HERE = Path(__file__).resolve().parent
+# Read by ~/Documents/test/widget-check.sh: "OK", or the QML problems seen at startup.
+STATUS_FILE = Path.home() / ".cache/searchbar-status.txt"
+SERVICE = "local.searchbar"
+COMPONENT = "searchbar"
+
+# Qt key codes. A modifier-only shortcut is stored as "<held modifier> | <released modifier key>",
+# so register both orders: hold Alt + release Meta, and hold Meta + release Alt.
+ALT, META = 0x08000000, 0x10000000
+KEY_META, KEY_ALT, KEY_C = 0x01000022, 0x01000023, 0x43
+
+# action name -> (friendly name, default keys)
+SHORTCUTS = {
+    "toggle": ("Toggle Search Bar", [ALT | KEY_META, META | KEY_ALT]),
+    "toggleClock": ("Toggle Clock Sheet", [META | KEY_C]),
+}
+
+# KGlobalAccel::SetShortcutFlag
+SET_PRESENT, IS_DEFAULT = 2, 8
+
+
+def kglobalaccel(method: str, *args: str) -> None:
+    subprocess.run(
+        ["gdbus", "call", "--session", "-d", "org.kde.kglobalaccel", "-o", "/kglobalaccel",
+         "-m", f"org.kde.KGlobalAccel.{method}", *args],
+        capture_output=True, text=True, check=False,
+    )
+
+
+def register_shortcuts() -> None:
+    for action, (friendly, default_keys) in SHORTCUTS.items():
+        ids = str([COMPONENT, action, "Search Bar", friendly])  # a Python list of str is valid GVariant text
+        keys = "[" + ", ".join(f"([{k}, 0, 0, 0],)" for k in default_keys) + "]"
+        kglobalaccel("doRegister", ids)
+        kglobalaccel("setShortcutKeys", ids, keys, str(IS_DEFAULT))
+        # Autoloading: keeps the user's shortcut if they changed it in System Settings.
+        kglobalaccel("setShortcutKeys", ids, keys, str(SET_PRESENT))
+
+
+@ClassInfo({"D-Bus Interface": SERVICE})
+class Bridge(QObject):
+    toggleRequested = Signal()
+    queryRequested = Signal(str)
+    toggleClockRequested = Signal()
+
+    @Slot()
+    def toggle(self) -> None:
+        self.toggleRequested.emit()
+
+    @Slot(str)
+    def query(self, text: str) -> None:
+        self.queryRequested.emit(text)
+
+    clock_ok = False  # set once ClockSheet.qml has loaded
+
+    @Slot(result=bool)
+    def toggleClock(self) -> bool:
+        """Returns False if the clock sheet isn't available, so the panel pill can fall back."""
+        if self.clock_ok:
+            self.toggleClockRequested.emit()
+        return self.clock_ok
+
+    @Slot(str, str, "qlonglong")
+    def shortcutPressed(self, component: str, action: str, _timestamp: int) -> None:
+        if component != COMPONENT:
+            return
+        if action == "toggle":
+            self.toggleRequested.emit()
+        elif action == "toggleClock":
+            self.toggleClockRequested.emit()
+
+
+def main() -> int:
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("searchbar")
+    app.setOrganizationName("local")  # settings (e.g. last clock tab) go to ~/.config/local/searchbar.conf
+    app.setQuitOnLastWindowClosed(False)
+    # KRunner/KIO jobs use QEventLoopLocker; with quit-lock on, releasing the last one quits the app.
+    app.setQuitLockEnabled(False)
+
+    bus = QDBusConnection.sessionBus()
+    if not bus.registerService(SERVICE):
+        # Already running: just toggle that instance.
+        QDBusInterface(SERVICE, "/", SERVICE, bus).call("toggle")
+        return 0
+
+    STATUS_FILE.unlink(missing_ok=True)  # never leave a stale "OK" from a previous run
+    bridge = Bridge()
+    bus.registerObject("/", bridge, QDBusConnection.ExportAllSlots)
+    bus.connect("org.kde.kglobalaccel", f"/component/{COMPONENT}", "org.kde.kglobalaccel.Component",
+                "globalShortcutPressed", bridge, SLOT("shortcutPressed(QString,QString,qlonglong)"))
+    register_shortcuts()
+
+    problems: list[str] = []
+    engine = QQmlApplicationEngine()
+    engine.warnings.connect(lambda errors: problems.extend(e.toString() for e in errors))
+    engine.setInitialProperties({"bridge": bridge})
+    engine.load(QUrl.fromLocalFile(str(HERE / "Main.qml")))
+    if not engine.rootObjects():
+        STATUS_FILE.write_text("Search bar failed to load:\n" + "\n".join(problems or ["unknown error"]))
+        return 1
+    # Clock sheet is optional: if it fails to load, the search bar still works and the
+    # panel clock falls back to its normal popup.
+    engine.load(QUrl.fromLocalFile(str(HERE / "ClockSheet.qml")))
+    bridge.clock_ok = len(engine.rootObjects()) >= 2
+    if not bridge.clock_ok:
+        problems.insert(0, "Clock sheet failed to load (panel clock is using its fallback popup).")
+
+    def write_status() -> None:
+        STATUS_FILE.write_text("\n".join(problems) if problems else "OK")
+
+    # Give startup a few seconds so early runtime errors are included too.
+    QTimer.singleShot(5000, write_status)
+
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Id": "local.clockhub",
+        "Name": "Clock Hub",
+        "Description": "Clock with a tabbed popup: calendar and system stats",
+        "Icon": "preferences-system-time",
+        "Category": "Date and Time",
+        "Version": "1.0",
+        "License": "GPL-2.0+",
+        "Authors": [ { "Name": "You" } ]
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
