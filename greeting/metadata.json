@@ -6,8 +6,8 @@
         "Icon": "user-identity",
         "Category": "Windows and Tasks",
         "Version": "1.0",
-        "License": "GPL-2.0+",
-        "Authors": [ { "Name": "You" } ]
+        "License": "MIT",
+        "Authors": [ { "Name": "Tejlilboy" } ]
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"

@@ -6,8 +6,8 @@
         "Icon": "preferences-system-time",
         "Category": "Date and Time",
         "Version": "1.0",
-        "License": "GPL-2.0+",
-        "Authors": [ { "Name": "You" } ]
+        "License": "MIT",
+        "Authors": [ { "Name": "Tejlilboy" } ]
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"
