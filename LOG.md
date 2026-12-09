@@ -84,6 +84,61 @@ Entries for the Windows port are prefixed **[Windows]**.
   arrow keys, Push button.
 - Open: moon phases/solstices on the calendar (Linux had them via Plasma's astronomical plugin);
   autostart via `shell:startup`.
+## 2026-12-09: Mauve removed everywhere (grey Mokka themes)
+
+- `theme/greyify.py` copies each garuda-mokka theme into `~` under a new name and recolours purples
+  (exact Catppuccin mauves -> subtext0/overlay1, any other violet -> same lightness in Mocha blue-grey;
+  SVG, SVGZ, CSS, INI colour triples, PNG pixels). Then applies: Plasma theme `Mokka-Grey`, Kvantum
+  `MokkaGrey`, colour scheme `MokkaGrey`, window borders `CatppuccinMocha-Grey` (also the top bar
+  window-buttons applet), GTK `Catppuccin-Grey-Dark`, cursor `catppuccin-mocha-light-cursors`.
+- Left alone on purpose: pinks, `#ff00ff` SVG layout markers, Konsole's ANSI magenta.
+- Icons: Tela-circle-dracula had purple folders. User installed `tela-circle-icon-theme-grey`; the
+  script switches to `Tela-circle-grey-dark` (now active, and checked by the health check).
+- Backups of the previous settings: `~/.config/theme-backup-before-grey/`.
+- Health check warns if any of these themes stops being selected (e.g. Mokka global theme re-applied).
+
+## 2026-12-09: Update-proofing pass for today's changes
+
+- `widget-check.sh` now also checks: grey accent still in `[Colors:Selection]` (a colour-scheme re-apply
+  would bring purple back), `~/.face.icon` exists, right panel `floating=0`, Raised preset keeps top 2,
+  and that `pyside6` + `plasma6-applets-panel-colorizer` are marked explicitly installed.
+- Why the package check: pyside6 was only pulled in by FreeCAD, and Panel Colorizer only by `garuda-mokka`.
+  Removing FreeCAD or Garuda dropping the dependency would make them orphans, and an orphan cleanup
+  would delete them, killing the search bar/clock sheet or the panel styling.
+  Fixed: the user ran `sudo pacman -D --asexplicit pyside6 plasma6-applets-panel-colorizer`; check passes.
+- Everything else lives in `~` (plasmoids in `~/.local/share`, presets in `~/.config/panel-colorizer`,
+  icons in this repo), which pacman never touches.
+
+## 2026-12-09: Greeting, grey logo, right panel no longer floats
+
+- New `greeting/` plasmoid (`local.greeting`) swapped in for `org.kde.windowtitle` (applet 5).
+  Focused app → its name (as before); empty desktop → "● Good morning/afternoon/evening/night, Tej"
+  instead of the static "Mokka KDE 🌿". Name comes from KUser full name.
+- Kickoff icon → `icons/garuda-grey.svg` (Tela logo with the rainbow mapped to overlay2/subtext0/subtext1).
+- Right vertical panel (Panel 33): `floating=0`, so no gap from the screen edge on the empty desktop.
+- Backups: `~/.config/plasma-org.kde.plasma.desktop-appletsrc.bak-greeting`, `~/.config/plasmashellrc.bak-float`.
+- `widget-check.sh` now also checks the greeting widget and grey logo are still in place.
+- Avatar: KDE's initials avatar had a fixed purple. Now `~/.face.icon` = `icons/avatar.png`
+  (grey `#6a6e83` circle with "TL", same as the clock pill). Regenerate with magick if the initials change.
+- Top bar items raised 2px: Panel Colorizer per-widget margin top 2 / bottom 6 (was 4/4 in Carbon, off in
+  the system "Mokka Top Panel" preset). Set in both presets: new user copy
+  `~/.config/panel-colorizer/presets/Mokka Top Panel Raised/` (now the "normal" autoload state) and
+  `Mokka Carbon No Border`, plus the live applet 10 config. Backup: `appletsrc.bak-padding`.
+  Dead ends (don't retry): panel thickness 28 only shrinks items; Colorizer *panel* padding does nothing
+  on 6.8; Mokka `panel-background.svgz` margin hints don't affect item position.
+
+## 2026-12-09: Purple accent → grey
+
+- System: `plasma-apply-colorscheme --accent-color "#a6adc8"` (Catppuccin subtext0), plus the
+  visited-link color in every color group set to the same grey. Backup: `~/.config/kdeglobals.bak-accent`.
+  Panel clock pill, selections, both Panel Colorizer instances (they use the system highlight)
+  follow automatically.
+- Code: new `Mocha.accent` in `mocha.js` (both copies); every `Mocha.mauve` use now points at it
+  (tabs, today, selection, focus rings, CPU pill, search highlight, event dots…).
+- Reference screenshots in `docs/screenshots/` retaken in grey; porting doc updated.
+- Still purple, not theme-controlled: the "TL" user avatar (KDE derives an initials avatar color
+  from the name; setting a profile picture replaces it). Dock auto-hides; its outline uses the
+  system highlight so should be grey, but wasn't visually confirmed.
 
 ## 2026-12-09: Handoff notes for a Windows port
 

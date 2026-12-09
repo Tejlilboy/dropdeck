@@ -28,7 +28,7 @@ Rectangle {
         width: switcher.segmentWidth
         height: switcher.height - switcher.pad * 2
         radius: height / 2
-        color: Mocha.mauve
+        color: Mocha.accent
         Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
     }
 

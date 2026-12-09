@@ -73,7 +73,7 @@ Item {
 
             PillGauge {
                 label: "CPU"
-                accent: Mocha.mauve
+                accent: Mocha.accent
                 iconName: "cpu-symbolic"
                 fraction: stats.num(cpu) / 100
                 subText: stats.temp(cpuTemp)

@@ -200,7 +200,7 @@ Window {
                         width: 3
                         height: parent.height * 0.5
                         radius: 2
-                        color: Mocha.mauve
+                        color: Mocha.accent
                     }
                 }
 
@@ -260,7 +260,7 @@ Window {
                                 id: enterHint
                                 anchors.centerIn: parent
                                 text: "↵"
-                                color: Mocha.mauve
+                                color: Mocha.accent
                                 font.pixelSize: 12
                                 font.bold: true
                             }
@@ -285,7 +285,7 @@ Window {
                 Layout.preferredHeight: win.fieldHeight
                 radius: height / 2
                 color: Mocha.mantle
-                border.color: field.activeFocus ? Mocha.mauve : Mocha.surface0
+                border.color: field.activeFocus ? Mocha.accent : Mocha.surface0
                 border.width: 1.5
 
                 RowLayout {
@@ -297,7 +297,7 @@ Window {
                     Kirigami.Icon {
                         source: "search-symbolic"
                         isMask: true
-                        color: Mocha.mauve
+                        color: Mocha.accent
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
                     }
@@ -307,7 +307,7 @@ Window {
                         Layout.fillWidth: true
                         verticalAlignment: TextInput.AlignVCenter
                         color: Mocha.text
-                        selectionColor: Mocha.mauve
+                        selectionColor: Mocha.accent
                         selectedTextColor: Mocha.crust
                         selectByMouse: true
                         clip: true
@@ -350,7 +350,7 @@ Window {
                     // Busy dot while KRunner is still searching
                     Rectangle {
                         width: 8; height: 8; radius: 4
-                        color: Mocha.mauve
+                        color: Mocha.accent
                         visible: results.querying
                         SequentialAnimation on opacity {
                             running: results.querying
