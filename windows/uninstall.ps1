@@ -22,7 +22,7 @@ $org = Get-Item "HKCU:\Software\local" -ErrorAction SilentlyContinue
 if ($org -and $org.SubKeyCount -eq 0 -and $org.ValueCount -eq 0) { Remove-Item "HKCU:\Software\local" }
 
 if (Test-Path $root) {
-    if ($KeepEvents) {
+    if ($KeepEvents -and (Test-Path "$root\events.json")) {
         Get-ChildItem $root | Where-Object Name -ne "events.json" | Remove-Item -Recurse -Force
         "Removed. Your events are still in $root\events.json"
     } else {
