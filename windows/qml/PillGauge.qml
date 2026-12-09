@@ -11,7 +11,7 @@ ColumnLayout {
     property string iconName
     property string subText
     property real fraction: 0 // 0..1
-    property color accent: Mocha.accent
+    property color accent: theme.accent
     property bool highIsGood: false // battery/signal: warn when LOW instead of high
 
     property real shown: Math.max(0, Math.min(1, fraction))
@@ -20,6 +20,10 @@ ColumnLayout {
     readonly property color fillColor: highIsGood ? Mocha.levelColor(shown, accent) : Mocha.loadColor(shown, accent)
     onShownChanged: capsule.requestPaint()
     onFillColorChanged: capsule.requestPaint()
+    Connections {
+        target: theme
+        function onChanged() { capsule.requestPaint(); }
+    }
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
@@ -52,7 +56,7 @@ ColumnLayout {
 
                 ctx.beginPath();
                 ctx.roundedRect(0, 0, w, h, r, r);
-                ctx.fillStyle = Mocha.crust;
+                ctx.fillStyle = theme.crust;
                 ctx.fill();
 
                 // Fill, clipped to the capsule so the bottom stays perfectly round at any level
@@ -108,7 +112,7 @@ ColumnLayout {
         }
 
         Overlay {
-            textColor: Mocha.text
+            textColor: theme.text
             iconColor: gauge.fillColor
         }
         Item {
@@ -119,8 +123,8 @@ ColumnLayout {
             clip: true
             Overlay {
                 y: -(capsuleBox.height - parent.height)
-                textColor: Mocha.crust
-                iconColor: Mocha.crust
+                textColor: theme.crust
+                iconColor: theme.crust
             }
         }
     }
@@ -129,14 +133,14 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         text: gauge.label
         font.bold: true
-        color: Mocha.subtext1
+        color: theme.subtext1
     }
     Text {
         Layout.alignment: Qt.AlignHCenter
         Layout.maximumWidth: gauge.width
         text: gauge.subText
         font.pixelSize: Units.smallFont
-        color: Mocha.subtext0
+        color: theme.subtext0
         elide: Text.ElideRight
         visible: text.length > 0
     }

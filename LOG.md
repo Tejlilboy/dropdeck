@@ -3,6 +3,21 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Settings panel, colour themes, cleanup
+
+- Gear next to the tabs opens a settings overlay (`SettingsPanel.qml`): hotkey (modifier chips
+  + key; re-registers live, keeps the old one if the new one is taken), 12/24-hour clock,
+  holiday country (`holidays` package; US still uses the built-in list), GitHub tab show/hide,
+  colours, Quit. Stored in QSettings (`HKCU\Software\local\clocksheet`).
+- Colours: five roles (background, cards, highlight, text, accent) with presets Neutral
+  (default, the old #1c1c1c look), Catppuccin, Black and Light, or custom hex. Python derives
+  the full grey ramp and exposes it to QML as `theme.*`, so `windows/qml/mocha.js` is an exact
+  copy of `clock-hub/contents/ui/mocha.js` again (only the coloured accents come from it).
+- GitHub tab: hidden by default when no `gh` is found; errors now say how to install / sign in.
+- First run on a new machine shows a toast pointing at the hotkey and the gear.
+- `uninstall.ps1` removes the app, logon task, toast id, settings and data (`-KeepEvents`).
+- requirements: PySide6-Essentials instead of full PySide6 (venv 655 MB → 221 MB), + holidays.
+- `Field`/`Chip` moved out of EventEditor into their own files for reuse.
 ## 2026-12-09: [Windows] Neutral greys around #1c1c1c
 
 - User picked `#1c1c1c` (from a screenshot of their Windows UI) for the whole widget. The

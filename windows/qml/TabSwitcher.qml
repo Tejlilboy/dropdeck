@@ -16,8 +16,8 @@ Rectangle {
     implicitWidth: Units.gridUnit * 6 * Math.max(1, count)
     implicitHeight: Units.gridUnit * 1.9
     radius: height / 2
-    color: Mocha.crust
-    border.color: Mocha.surface0
+    color: theme.crust
+    border.color: theme.surface0
     border.width: 1
 
     Rectangle {
@@ -26,7 +26,7 @@ Rectangle {
         width: switcher.segmentWidth
         height: switcher.height - switcher.pad * 2
         radius: height / 2
-        color: Mocha.surface1
+        color: theme.surface1
         Behavior on x { NumberAnimation { duration: Units.longDuration; easing.type: Easing.OutCubic } }
     }
 
@@ -40,7 +40,7 @@ Rectangle {
                 required property int index
                 required property var modelData
                 readonly property bool selected: switcher.currentIndex === index
-                readonly property color fg: selected ? Mocha.text : (containsMouse ? Mocha.text : Mocha.subtext0)
+                readonly property color fg: selected ? theme.text : (containsMouse ? theme.text : theme.subtext0)
                 width: switcher.segmentWidth
                 height: switcher.height - switcher.pad * 2
                 hoverEnabled: true

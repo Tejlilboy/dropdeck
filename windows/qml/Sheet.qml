@@ -65,6 +65,7 @@ Window {
         hiding = false;
         slide.y = -win.height;
         sheet.opacity = 0.4;
+        settingsPanel.close();
         sheet.visible = true;
         show();
         tick();
@@ -81,6 +82,7 @@ Window {
         wasActive = false;
         minuteTimer.stop();
         hiding = true;
+        settingsPanel.close();
         sheet.visible = false;
         hideLater.restart(); // a few frames, so the empty one is on screen before the window hides
     }
@@ -150,8 +152,8 @@ Window {
                     Text {
                         Layout.preferredHeight: 33
                         verticalAlignment: Text.AlignVCenter
-                        text: Qt.formatTime(clockHub.now, Qt.locale().timeFormat(Locale.ShortFormat))
-                        color: Mocha.text
+                        text: Qt.formatTime(clockHub.now, (appSettings.use24h ? "HH:mm" : "h:mm AP"))
+                        color: theme.text
                         font.pixelSize: 28
                         font.bold: true
                     }
@@ -159,7 +161,7 @@ Window {
                         Layout.preferredHeight: 15
                         verticalAlignment: Text.AlignVCenter
                         text: Qt.formatDate(clockHub.today, "dddd, MMMM d")
-                        color: Mocha.subtext0
+                        color: theme.subtext0
                         font.pixelSize: 13
                         font.bold: true
                     }
@@ -169,37 +171,55 @@ Window {
 
                 TabSwitcher {
                     id: tabs
+                    // GitHub is last, so hiding it leaves the other indices alone.
                     tabs: [
                         { text: "Calendar", icon: "calendar" },
-                        { text: "System", icon: "gauge" },
-                        { text: "GitHub", icon: "git-branch" }
-                    ]
+                        { text: "System", icon: "gauge" }
+                    ].concat(appSettings.showGitHub ? [{ text: "GitHub", icon: "git-branch" }] : [])
                     Component.onCompleted: {
                         const saved = settings.lastTab;
                         currentIndex = (saved >= 0 && saved < count) ? saved : 0;
                     }
+                    onCountChanged: if (currentIndex >= count) currentIndex = 0
                     onCurrentIndexChanged: settings.lastTab = currentIndex
+                }
+
+                NavButton {
+                    iconName: settingsPanel.visible ? "x" : "settings"
+                    onClicked: settingsPanel.visible ? settingsPanel.close() : settingsPanel.open()
                 }
             }
 
-            StackLayout {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: tabs.currentIndex
 
-                CalendarTab {
-                    hub: clockHub
-                    calendar: win.bridge.calendar
-                    sideEvents: true
+                StackLayout {
+                    anchors.fill: parent
+                    currentIndex: tabs.currentIndex
+
+                    CalendarTab {
+                        hub: clockHub
+                        calendar: win.bridge.calendar
+                        sideEvents: true
+                    }
+                    StatsTab {
+                        source: win.bridge.stats
+                        active: win.visible && tabs.currentIndex === 1
+                    }
+                    GitHubTab {
+                        github: win.bridge.github
+                        active: win.visible && appSettings.showGitHub && tabs.currentIndex === 2
+                        cardRadius: win.cardRadius
+                    }
                 }
-                StatsTab {
-                    source: win.bridge.stats
-                    active: win.visible && tabs.currentIndex === 1
-                }
-                GitHubTab {
-                    github: win.bridge.github
-                    active: win.visible && tabs.currentIndex === 2
-                    cardRadius: win.cardRadius
+
+                SettingsPanel {
+                    id: settingsPanel
+                    objectName: "settingsPanel"
+                    anchors.fill: parent
+                    bridge: win.bridge
+                    onVisibleChanged: if (!visible) sheet.forceActiveFocus()
                 }
             }
         }

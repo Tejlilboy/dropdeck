@@ -19,7 +19,7 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        fillColor: Mocha.mantle
+        fillColor: theme.mantle
         strokeColor: "transparent"
         startX: 0; startY: 0
         PathCubic {
@@ -42,7 +42,7 @@ Shape {
 
     ShapePath {
         fillColor: "transparent"
-        strokeColor: Mocha.surface1
+        strokeColor: theme.surface1
         strokeWidth: 1.5
         startX: 0; startY: 0.75
         PathCubic {

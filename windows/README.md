@@ -2,7 +2,7 @@
 
 Port of the Linux top-edge clock sheet (Calendar / System / GitHub). See `../PORTING-WINDOWS.md`.
 
-- **Win+Alt+C** toggles the sheet (over anything, including fullscreen apps). Esc or clicking
+- **Win+Alt+C** (changeable in settings) toggles the sheet (over anything, including fullscreen apps). Esc or clicking
   elsewhere closes it; Left/Right or Ctrl+Tab switch tabs; the last tab is remembered.
 - A small black/grey clock pill sits at the top-center of the desktop; click it to open the
   sheet. It slides away after 10 s without the mouse near it and while the active window covers
@@ -13,13 +13,18 @@ Port of the Linux top-edge clock sheet (Calendar / System / GitHub). See `../POR
 - System tab on this PC: CPU, GPU (RX 7800 XT, via performance counters), VRAM, RAM. Wi-Fi and
   Battery pills only appear on machines that have them. CPU/GPU temperatures aren't readable
   on Windows without extra tools, so they're not shown.
-- Calendar: ISO week numbers, Julian dates, US holidays (mauve dot = federal, teal = observance).
-- GitHub: uses `gh` on Windows if installed, otherwise the logged-in `gh` inside WSL. Local
-  clones are found in `%USERPROFILE%` and the WSL home.
+- Calendar: ISO week numbers, Julian dates, public holidays for the chosen country, and your own
+  events (click a day) with Windows reminder toasts.
+- Settings (gear next to the tabs): hotkey, 12/24-hour clock, holiday country, GitHub tab
+  show/hide, colours (presets or your own hex values), and Quit. Stored in
+  `HKCU\Software\local\clocksheet`.
+- GitHub: uses `gh` on Windows if installed, otherwise the logged-in `gh` inside WSL (install
+  it with `winget install GitHub.cli`, then `gh auth login`). Local clones are found in
+  `%USERPROFILE%` and the WSL home. The tab starts hidden when no `gh` is found.
 
 ## Setup
 
-Needs a regular Windows CPython 3.11+ (not MSYS2's) with PySide6 and psutil. The venv lives
+Needs a regular Windows CPython 3.11+ (not MSYS2's) with PySide6-Essentials, psutil and holidays. The venv lives
 outside the repo, in `%LOCALAPPDATA%\clocksheet\venv`:
 
 ```powershell
@@ -39,6 +44,13 @@ $py = "$env:LOCALAPPDATA\clocksheet\venv\Scripts\pythonw.exe"
 $app = "$env:LOCALAPPDATA\clocksheet\app\clocksheet.py"
 & $py $app --open 1   # open on a tab (0 Calendar, 1 System, 2 GitHub); also --toggle, --close
 & $py $app --quit
+```
+
+Uninstall (quits it, removes the logon task, settings, toast id and `%LOCALAPPDATA%\clocksheet`;
+`-KeepEvents` keeps your events):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
 ```
 
 Startup problems are written to `%LOCALAPPDATA%\clocksheet\status.txt` ("OK" when fine).

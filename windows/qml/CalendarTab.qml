@@ -32,7 +32,7 @@ Item {
         const y = cache[d.getFullYear()];
         return (y && y[iso(d)]) || [];
     }
-    function eventColor(ev) { return ev.kind === "user" ? Mocha.blue : ev.federal ? Mocha.accent : Mocha.teal; }
+    function eventColor(ev) { return ev.kind === "user" ? Mocha.blue : ev.federal ? theme.accent : Mocha.teal; }
     function eventTime(ev) {
         if (ev.kind !== "user") return "Holiday";
         if (ev.allDay) return "All day";
@@ -99,13 +99,13 @@ Item {
 
             Text {
                 text: Qt.locale().standaloneMonthName(calTab.month)
-                color: Mocha.text
+                color: theme.text
                 font.bold: true
                 font.pixelSize: Units.gridUnit * 1.05
             }
             Text {
                 text: calTab.year
-                color: Mocha.overlay0
+                color: theme.overlay0
                 font.bold: true
                 font.pixelSize: Units.gridUnit * 1.05
             }
@@ -143,7 +143,7 @@ Item {
                             Layout.preferredWidth: 1
                             horizontalAlignment: Text.AlignHCenter
                             text: Qt.locale().dayName(weekday, Locale.ShortFormat)
-                            color: weekday === 0 || weekday === 6 ? Mocha.text : Mocha.subtext0
+                            color: weekday === 0 || weekday === 6 ? theme.text : theme.subtext0
                             font.bold: true
                             font.pixelSize: Units.smallFont
                         }
@@ -172,7 +172,7 @@ Item {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                                 text: calTab.isoWeek(thursday)
-                                color: Mocha.overlay0
+                                color: theme.overlay0
                                 font.italic: true
                                 font.pixelSize: Units.smallFont
                             }
@@ -224,12 +224,12 @@ Item {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: Math.min(width, height) * 0.3
-                                        color: cell.isToday ? Mocha.surface2
-                                             : cell.isSelected ? Mocha.surface0
+                                        color: cell.isToday ? theme.surface2
+                                             : cell.isSelected ? theme.surface0
                                              : cell.containsMouse ? Qt.rgba(0.3, 0.3, 0.3, 0.55)
                                              : "transparent"
                                         border.width: cell.isSelected && !cell.isToday ? 1.5 : 0
-                                        border.color: Mocha.overlay0
+                                        border.color: theme.overlay0
                                         Behavior on color { ColorAnimation { duration: Units.shortDuration } }
                                     }
 
@@ -247,7 +247,7 @@ Item {
                                                 delegate: Rectangle {
                                                     required property int index
                                                     width: 5; height: 5; radius: 2.5
-                                                    color: cell.isToday ? Mocha.text : calTab.eventColor(cell.events[index])
+                                                    color: cell.isToday ? theme.text : calTab.eventColor(cell.events[index])
                                                 }
                                             }
                                         }
@@ -256,7 +256,7 @@ Item {
                                             text: cell.date.getDate()
                                             font.bold: true
                                             font.pixelSize: Math.min(cell.height * 0.36, Units.gridUnit * 1.05)
-                                            color: Mocha.text
+                                            color: theme.text
                                         }
                                         Text {
                                             anchors.horizontalCenter: parent.horizontalCenter
@@ -265,7 +265,7 @@ Item {
                                             elide: Text.ElideRight
                                             text: cell.sub
                                             font.pixelSize: Math.min(cell.height * 0.2, Units.smallFont)
-                                            color: cell.isToday ? Mocha.subtext1 : Mocha.subtext0
+                                            color: cell.isToday ? theme.subtext1 : theme.subtext0
                                         }
                                     }
                                 }
@@ -282,8 +282,8 @@ Item {
                 Layout.preferredWidth: calTab.sideEvents ? Units.gridUnit * 9 : -1
                 implicitHeight: eventsCol.implicitHeight + Units.largeSpacing * 2
                 radius: Units.gridUnit * 0.75
-                color: cardArea.containsMouse ? Qt.lighter(Mocha.base, 1.12) : Mocha.base
-                border.color: cardArea.containsMouse ? Mocha.surface1 : Mocha.surface0
+                color: cardArea.containsMouse ? Qt.lighter(theme.base, 1.12) : theme.base
+                border.color: cardArea.containsMouse ? theme.surface1 : theme.surface0
                 border.width: 1
 
                 // Clicking anywhere on the card (outside an event) adds an event for the selected day.
@@ -308,7 +308,7 @@ Item {
                             text: calTab.sameDay(calTab.selectedDate, calTab.hub.today)
                                   ? "Today"
                                   : Qt.formatDate(calTab.selectedDate, "ddd, MMM d")
-                            color: Mocha.text
+                            color: theme.text
                             font.bold: true
                             elide: Text.ElideRight
                         }
@@ -321,7 +321,7 @@ Item {
                     Text {
                         visible: calTab.selectedEvents.length === 0
                         text: "No events\nClick to add one"
-                        color: Mocha.overlay0
+                        color: theme.overlay0
                     }
                     ListView {
                         Layout.fillWidth: true
@@ -344,7 +344,7 @@ Item {
                                 anchors.fill: parent
                                 anchors.margins: -2
                                 radius: 6
-                                color: evRow.own && evRow.containsMouse ? Mocha.surface0 : "transparent"
+                                color: evRow.own && evRow.containsMouse ? theme.surface0 : "transparent"
                             }
                             Rectangle {
                                 x: 0; y: 6
@@ -360,7 +360,7 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: evRow.modelData.title
-                                    color: Mocha.text
+                                    color: theme.text
                                     elide: Text.ElideRight
                                     wrapMode: Text.Wrap
                                     maximumLineCount: 2
@@ -369,7 +369,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: calTab.eventTime(evRow.modelData)
                                           + (evRow.modelData.reminder >= 0 ? "  ·  🔔" : "")
-                                    color: Mocha.subtext0
+                                    color: theme.subtext0
                                     font.pixelSize: Units.smallFont
                                     elide: Text.ElideRight
                                 }
@@ -377,7 +377,7 @@ Item {
                                     Layout.fillWidth: true
                                     visible: !!evRow.modelData.description
                                     text: evRow.modelData.description || ""
-                                    color: Mocha.overlay0
+                                    color: theme.overlay0
                                     font.pixelSize: Units.smallFont
                                     elide: Text.ElideRight
                                     wrapMode: Text.Wrap

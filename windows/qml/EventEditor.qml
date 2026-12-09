@@ -29,8 +29,8 @@ Rectangle {
 
     visible: false
     radius: Units.gridUnit * 0.75
-    color: Mocha.base
-    border.color: Mocha.surface0
+    color: theme.base
+    border.color: theme.surface0
 
     function pad2(n) { return n < 10 ? "0" + n : "" + n; }
     // "9", "9:30", "930pm", "9:30 PM", "21:30" -> "HH:mm" ("" if not a time)
@@ -51,7 +51,7 @@ Rectangle {
     function showTime(hhmm) {
         if (!hhmm) return "";
         const p = hhmm.split(":");
-        return Qt.formatTime(new Date(2000, 0, 1, Number(p[0]), Number(p[1])), Qt.locale().timeFormat(Locale.ShortFormat));
+        return Qt.formatTime(new Date(2000, 0, 1, Number(p[0]), Number(p[1])), (appSettings.use24h ? "HH:mm" : "h:mm AP"));
     }
     function iso(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
 
@@ -102,65 +102,6 @@ Rectangle {
         event.accepted = true;
     }
 
-    component Field: Rectangle {
-        id: field
-        property alias text: input.text
-        property alias input: input
-        property alias bold: input.font.bold
-        property string placeholder
-        property bool invalid: false
-        signal accepted()
-        signal editingFinished()
-        implicitHeight: 30
-        radius: 8
-        color: Mocha.crust
-        border.color: invalid ? Mocha.peach : input.activeFocus ? Mocha.overlay0 : Mocha.surface0
-        TextInput {
-            id: input
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            verticalAlignment: TextInput.AlignVCenter
-            color: Mocha.text
-            selectionColor: Mocha.surface2
-            selectedTextColor: Mocha.text
-            activeFocusOnTab: true
-            clip: true
-            onAccepted: field.accepted()
-            onEditingFinished: field.editingFinished()
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text.length === 0
-                text: field.placeholder
-                color: Mocha.overlay0
-            }
-        }
-    }
-
-    component Chip: MouseArea {
-        id: chip
-        property string text
-        property bool selected: false
-        implicitHeight: 26
-        implicitWidth: label.implicitWidth + 20
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: chip.selected ? Mocha.surface1 : chip.containsMouse ? Mocha.surface0 : Mocha.crust
-            border.color: Mocha.surface0
-        }
-        Text {
-            id: label
-            anchors.centerIn: parent
-            text: chip.text
-            font.pixelSize: 12
-            font.bold: true
-            color: chip.selected || chip.containsMouse ? Mocha.text : Mocha.subtext0
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
@@ -170,7 +111,7 @@ Rectangle {
             Layout.fillWidth: true
             Text {
                 text: (ed.event ? "Edit event · " : "New event · ") + Qt.formatDate(ed.date, "dddd, MMMM d")
-                color: Mocha.text
+                color: theme.text
                 font.bold: true
             }
             Item { Layout.fillWidth: true }
@@ -194,7 +135,7 @@ Rectangle {
             spacing: 8
             enabled: !ed.allDay
             opacity: ed.allDay ? 0.4 : 1
-            Text { text: "Start"; color: Mocha.subtext0 }
+            Text { text: "Start"; color: theme.subtext0 }
             Field {
                 id: startField
                 Layout.preferredWidth: 110
@@ -203,7 +144,7 @@ Rectangle {
                 onEditingFinished: if (ed.startValue) text = ed.showTime(ed.startValue)
                 onAccepted: ed.save()
             }
-            Text { text: "End"; color: Mocha.subtext0 }
+            Text { text: "End"; color: theme.subtext0 }
             Field {
                 id: endField
                 Layout.preferredWidth: 110
@@ -218,7 +159,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            Text { text: "Remind"; color: Mocha.subtext0; Layout.rightMargin: 2 }
+            Text { text: "Remind"; color: theme.subtext0; Layout.rightMargin: 2 }
             Repeater {
                 model: ed.reminders
                 delegate: Chip {
@@ -235,8 +176,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: 8
-            color: Mocha.crust
-            border.color: descField.activeFocus ? Mocha.overlay0 : Mocha.surface0
+            color: theme.crust
+            border.color: descField.activeFocus ? theme.overlay0 : theme.surface0
             Flickable {
                 id: descFlick
                 anchors.fill: parent
@@ -248,9 +189,9 @@ Rectangle {
                     id: descField
                     width: descFlick.width
                     wrapMode: TextEdit.Wrap
-                    color: Mocha.text
-                    selectionColor: Mocha.surface2
-                    selectedTextColor: Mocha.text
+                    color: theme.text
+                    selectionColor: theme.surface2
+                    selectedTextColor: theme.text
                     activeFocusOnTab: true
                     onCursorRectangleChanged: {
                         if (cursorRectangle.y + cursorRectangle.height > descFlick.contentY + descFlick.height)
@@ -261,7 +202,7 @@ Rectangle {
                     Text {
                         visible: descField.text.length === 0
                         text: "Description"
-                        color: Mocha.overlay0
+                        color: theme.overlay0
                     }
                 }
             }

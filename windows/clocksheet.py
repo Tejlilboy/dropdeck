@@ -22,8 +22,8 @@ import winreg
 from pathlib import Path
 
 import psutil
-from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Property, QRect, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication
+from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Property, QRect, QSettings, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
@@ -39,11 +39,29 @@ NO_WINDOW = subprocess.CREATE_NO_WINDOW  # pythonw would otherwise flash a conso
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 dwmapi = ctypes.WinDLL("dwmapi")
 
-# ── Global hotkey: Win+Alt+C ─────────────────────────────────────────────────
+# ── Global hotkey (default Win+Alt+C; changeable in Settings) ───────────────
 WM_HOTKEY = 0x0312
-MOD_ALT, MOD_WIN, MOD_NOREPEAT = 0x0001, 0x0008, 0x4000
+MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 0x0001, 0x0002, 0x0004, 0x0008, 0x4000
+MODIFIERS = {"Win": MOD_WIN, "Ctrl": MOD_CTRL, "Alt": MOD_ALT, "Shift": MOD_SHIFT}
 HOTKEY_ID = 0xC10C
-HOTKEY = (MOD_WIN | MOD_ALT | MOD_NOREPEAT, ord("C"))
+DEFAULT_HOTKEY = "Win+Alt+C"
+
+
+def parse_hotkey(text: str) -> tuple[int, int] | None:
+    """"Win+Alt+C" -> (modifier flags, virtual key). Needs a modifier plus A–Z, 0–9 or F1–F12."""
+    *mods, key = text.split("+")
+    if not mods or any(m not in MODIFIERS for m in mods):
+        return None
+    if len(key) == 1 and key.isascii() and key.isalnum():
+        vk = ord(key.upper())
+    elif re.fullmatch(r"F([1-9]|1[0-2])", key):
+        vk = 0x6F + int(key[1:])  # VK_F1 = 0x70
+    else:
+        return None
+    flags = MOD_NOREPEAT
+    for m in mods:
+        flags |= MODIFIERS[m]
+    return flags, vk
 
 
 class HotkeyFilter(QAbstractNativeEventFilter):
@@ -317,6 +335,79 @@ def us_holidays(y: int) -> list[tuple[dt.date, str, bool]]:
     ]
 
 
+COUNTRIES = [
+    ("", "None"), ("US", "United States"), ("CA", "Canada"), ("GB", "United Kingdom"), ("IE", "Ireland"),
+    ("AU", "Australia"), ("NZ", "New Zealand"), ("IN", "India"), ("PH", "Philippines"), ("SG", "Singapore"),
+    ("ZA", "South Africa"), ("DE", "Germany"), ("FR", "France"), ("ES", "Spain"), ("IT", "Italy"),
+    ("NL", "Netherlands"), ("BE", "Belgium"), ("PT", "Portugal"), ("PL", "Poland"), ("SE", "Sweden"),
+    ("NO", "Norway"), ("DK", "Denmark"), ("FI", "Finland"), ("BR", "Brazil"), ("MX", "Mexico"),
+    ("JP", "Japan"), ("KR", "South Korea"),
+]
+
+
+def country_holidays(code: str, year: int) -> list[tuple[dt.date, str, bool]]:
+    """(date, name, is_official). US uses the list above (with observances); others the `holidays` package."""
+    if code == "US":
+        return us_holidays(year)
+    if not code:
+        return []
+    try:
+        import holidays  # imported lazily: only needed for non-US countries
+        found = holidays.country_holidays(code, years=year, language="en_US")
+    except Exception:  # unknown country or package problem: just no holidays
+        return []
+    return [(day, name, True) for day, name in sorted(found.items())]
+
+
+def gh_available() -> bool:
+    """Whether a `gh` CLI exists on Windows or inside WSL (checked once, on first run)."""
+    if shutil.which("gh"):
+        return True
+    if not shutil.which("wsl.exe"):
+        return False
+    try:
+        return run(["wsl.exe", "-e", "bash", "-lc", "command -v gh"], 20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+class AppSettings(QObject):
+    """User settings, stored with QSettings (HKCU\\Software\\local\\clocksheet)."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._s = QSettings()
+        if self._s.value("showGitHub") is None:
+            self._s.setValue("showGitHub", gh_available())
+
+    def _bool(self, key: str, default: bool) -> bool:
+        v = self._s.value(key, default)
+        return v if isinstance(v, bool) else str(v).lower() == "true"
+
+    def _put(self, key: str, value) -> None:
+        self._s.setValue(key, value)
+        self.changed.emit()
+
+    hotkey = Property(str, lambda self: str(self._s.value("hotkey", DEFAULT_HOTKEY)), notify=changed)
+    use24h = Property(bool, lambda self: self._bool("use24h", False),
+                      lambda self, v: self._put("use24h", bool(v)), notify=changed)
+    country = Property(str, lambda self: str(self._s.value("country", "US")),
+                       lambda self, v: self._put("country", str(v)), notify=changed)
+    showGitHub = Property(bool, lambda self: self._bool("showGitHub", False),
+                          lambda self, v: self._put("showGitHub", bool(v)), notify=changed)
+    countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
+
+    def store_hotkey(self, text: str) -> None:
+        self._put("hotkey", text)
+
+    def take_first_run(self) -> bool:
+        """True exactly once per user profile."""
+        first = not self._bool("welcomed", False)
+        self._s.setValue("welcomed", True)
+        return first
+
+
 ALL_DAY_REMINDER_AT = dt.time(9, 0)  # all-day events remind relative to 9:00 AM that day
 MISSED_REMINDER_GRACE = dt.timedelta(hours=1)  # reminders missed while off/asleep still fire if this recent
 # Shows a Windows toast; text arrives via environment variables so nothing is ever spliced into code.
@@ -345,8 +436,8 @@ def show_toast(title: str, body: str) -> None:
         env=env, capture_output=True, creationflags=NO_WINDOW, check=False), daemon=True).start()
 
 
-def time_text(hhmm: str) -> str:
-    return dt.datetime.strptime(hhmm, "%H:%M").strftime("%I:%M %p").lstrip("0")
+def time_text(hhmm: str, use24h: bool) -> str:
+    return hhmm if use24h else dt.datetime.strptime(hhmm, "%H:%M").strftime("%I:%M %p").lstrip("0")
 
 
 def remind_at(ev: dict) -> dt.datetime | None:
@@ -358,11 +449,14 @@ def remind_at(ev: dict) -> dt.datetime | None:
 
 
 class Calendar(QObject):
-    """US holidays plus the user's own events (events.json), and their Windows reminders."""
+    """Holidays for the chosen country plus the user's own events (events.json), and their reminders."""
     changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, settings: AppSettings, parent=None):
         super().__init__(parent)
+        self._settings = settings
+        self._country = settings.country
+        settings.changed.connect(self._settings_changed)
         try:
             self._events: list[dict] = json.loads(EVENTS_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -370,6 +464,11 @@ class Calendar(QObject):
         self._timer = QTimer(self, singleShot=True)
         self._timer.timeout.connect(self._check_reminders)
         self._check_reminders()
+
+    def _settings_changed(self) -> None:
+        if self._settings.country != self._country:
+            self._country = self._settings.country
+            self.changed.emit()
 
     def _save(self) -> None:
         tmp = EVENTS_FILE.with_suffix(".tmp")
@@ -380,7 +479,7 @@ class Calendar(QObject):
     def events(self, year: int) -> dict:
         """{"yyyy-MM-dd": [event]}: holidays first, then own events (all-day first, then by time)."""
         out: dict[str, list] = {}
-        for day, name, federal in us_holidays(year):
+        for day, name, federal in country_holidays(self._country, year):
             out.setdefault(day.isoformat(), []).append({"title": name, "kind": "holiday", "federal": federal})
         for ev in sorted(self._events, key=lambda e: (e["date"], not e["allDay"], e["start"])):
             if ev["date"].startswith(f"{year}-"):
@@ -424,8 +523,9 @@ class Calendar(QObject):
                 continue
             if at <= now:
                 if now - at < MISSED_REMINDER_GRACE:
-                    when = "All day" if ev["allDay"] else time_text(ev["start"]) + \
-                        (f" – {time_text(ev['end'])}" if ev["end"] else "")
+                    h24 = self._settings.use24h
+                    when = "All day" if ev["allDay"] else time_text(ev["start"], h24) + \
+                        (f" – {time_text(ev['end'], h24)}" if ev["end"] else "")
                     day = dt.date.fromisoformat(ev["date"])
                     if day != now.date():
                         when = f"{day:%a, %b} {day.day} · {when}"
@@ -459,6 +559,8 @@ query {
   }
 }
 """.split())
+GH_MISSING = ("The GitHub tab needs the GitHub CLI: install it from cli.github.com, then run  gh auth login. "
+              "You can hide this tab in Settings.")
 SCAN_DEPTH = 4
 SKIP_DIRS = {"node_modules", "venv", ".venv", "target", "build", "dist", "__pycache__", "AppData"}
 # Same scan inside WSL, fed to bash on stdin: prints path, origin, status header, changed count.
@@ -543,10 +645,15 @@ class GitHub(QObject):
                     GITHUB_CACHE.write_text(out, encoding="utf-8")
                     self.dataReady.emit(out)
                 else:
-                    err = r.stderr.decode("utf-8", "replace").replace("\x00", "").strip().splitlines()
-                    self.failed.emit(err[0] if err else "Couldn't reach GitHub (is `gh` logged in?)")
-            except (OSError, subprocess.SubprocessError) as e:
-                self.failed.emit(f"Couldn't run gh: {e}")
+                    err = r.stderr.decode("utf-8", "replace").replace("\x00", "").strip()
+                    if r.returncode == 127 or "not found" in err or "not recognized" in err:
+                        self.failed.emit(GH_MISSING)
+                    elif "auth login" in err:
+                        self.failed.emit("GitHub CLI isn't signed in: run  gh auth login  in a terminal.")
+                    else:
+                        self.failed.emit(err.splitlines()[0] if err else "Couldn't reach GitHub.")
+            except (OSError, subprocess.SubprocessError):
+                self.failed.emit(GH_MISSING)
             finally:
                 self._fetching = False
         self._thread(work)
@@ -655,19 +762,92 @@ def class_name(hwnd: int) -> str:
     return buf.value
 
 
+# ── Colours: five user-picked roles; every other shade is derived from them ─
+THEME_ROLES = ["background", "card", "highlight", "text", "accent"]
+THEME_PRESETS = {
+    "Neutral": ["#1c1c1c", "#242424", "#404040", "#dcdcdc", "#a8a8a8"],
+    "Catppuccin": ["#181825", "#1e1e2e", "#45475a", "#cdd6f4", "#cba6f7"],
+    "Black": ["#000000", "#0e0e0e", "#2e2e2e", "#e6e6e6", "#a8a8a8"],
+    "Light": ["#f3f3f3", "#ffffff", "#d4d4d4", "#1f1f1f", "#5a5a5a"],
+}
+
+
+def mix(a: QColor, b: QColor, t: float) -> str:
+    return QColor.fromRgbF(*(x + (y - x) * t for x, y in zip(a.getRgbF()[:3], b.getRgbF()[:3]))).name()
+
+
+class Theme(QObject):
+    """Exposed to QML as the context property `theme` (theme.mantle, theme.text, …).
+    Names follow mocha.js so the colours map 1:1; the coloured accents (green, blue…) stay in mocha.js."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._s = QSettings()
+        self._c: dict[str, str] = {}
+        self._derive()
+
+    def _role(self, role: str) -> str:
+        return str(self._s.value(f"color/{role}", THEME_PRESETS["Neutral"][THEME_ROLES.index(role)]))
+
+    def _derive(self) -> None:
+        bg, card, hi, text = (QColor(self._role(r)) for r in THEME_ROLES[:4])
+        self._c = {
+            "crust": mix(bg, QColor("#000000"), 0.25 if bg.lightnessF() < 0.5 else 0.07), "mantle": bg.name(), "base": card.name(),
+            "surface0": mix(card, hi, 0.55), "surface1": hi.name(), "surface2": mix(hi, text, 0.18),
+            "overlay0": mix(text, bg, 0.52), "subtext0": mix(text, bg, 0.25), "subtext1": mix(text, bg, 0.12),
+            "text": text.name(), "accent": QColor(self._role("accent")).name(),
+        }
+        self.changed.emit()
+
+    def _shade(name, notify):  # noqa: N805 (property factory used in the class body)
+        return Property(str, lambda self: self._c[name], notify=notify)
+
+    crust, mantle, base = _shade("crust", changed), _shade("mantle", changed), _shade("base", changed)
+    surface0, surface1 = _shade("surface0", changed), _shade("surface1", changed)
+    surface2, overlay0 = _shade("surface2", changed), _shade("overlay0", changed)
+    subtext0, subtext1 = _shade("subtext0", changed), _shade("subtext1", changed)
+    text, accent = _shade("text", changed), _shade("accent", changed)
+    del _shade
+
+    roles = Property("QVariantList", lambda self: [{"role": r, "value": self._role(r)} for r in THEME_ROLES],
+                     notify=changed)
+    presets = Property("QStringList", lambda self: list(THEME_PRESETS), constant=True)
+    preset = Property(str, lambda self: next((n for n, v in THEME_PRESETS.items()
+                                              if v == [self._role(r) for r in THEME_ROLES]), "Custom"), notify=changed)
+
+    @Slot(str, str, result=bool)
+    def setColor(self, role: str, value: str) -> bool:
+        if role not in THEME_ROLES or not QColor.isValidColorName(value.strip()):
+            return False
+        self._s.setValue(f"color/{role}", QColor(value.strip()).name())
+        self._derive()
+        return True
+
+    @Slot(str)
+    def applyPreset(self, name: str) -> None:
+        for role, value in zip(THEME_ROLES, THEME_PRESETS.get(name, [])):
+            self._s.setValue(f"color/{role}", value)
+        self._derive()
+
+
 class Bridge(QObject):
     toggleRequested = Signal()
     openRequested = Signal(int)   # tab index, -1 = last used
     closeRequested = Signal()
     pillHiddenChanged = Signal()
     sheetOpenChanged = Signal()
+    hotkeyChanged = Signal()
 
     def __init__(self, screen_rect: QRect, parent=None):
         super().__init__(parent)
         self._screen_rect = screen_rect
+        self._settings = AppSettings(self)
+        self._theme = Theme(self)
         self._stats = Stats(self)
-        self._calendar = Calendar(self)
+        self._calendar = Calendar(self._settings, self)
         self._github = GitHub(self)
+        self._hotkey_error = ""
         self._pill_hidden = False
         self._covered = False
         self._sheet_open = False
@@ -676,6 +856,44 @@ class Bridge(QObject):
         self._watch = QTimer(self, interval=POLL_MS)
         self._watch.timeout.connect(self._poll)
         self._watch.start()
+
+    settings = Property(QObject, lambda self: self._settings, constant=True)
+    theme = Property(QObject, lambda self: self._theme, constant=True)
+    hotkeyError = Property(str, lambda self: self._hotkey_error, notify=hotkeyChanged)
+
+    def register_hotkey(self) -> None:
+        """Registers the saved hotkey at startup (falls back to the default if it's invalid)."""
+        text = self._settings.hotkey
+        if parse_hotkey(text) is None:
+            text = DEFAULT_HOTKEY
+        self._hotkey_error = "" if user32.RegisterHotKey(None, HOTKEY_ID, *parse_hotkey(text)) else \
+            f"{text} is taken by another app; pick another or use the desktop pill."
+        self.hotkeyChanged.emit()
+
+    @Slot(str, result=bool)
+    def setHotkey(self, text: str) -> bool:
+        """Switches to a new hotkey; keeps the old one if the new one is invalid or taken."""
+        parsed = parse_hotkey(text)
+        if parsed is None:
+            self._hotkey_error = "Use at least one modifier plus a letter, digit or F1–F12."
+            self.hotkeyChanged.emit()
+            return False
+        user32.UnregisterHotKey(None, HOTKEY_ID)
+        if user32.RegisterHotKey(None, HOTKEY_ID, *parsed):
+            self._settings.store_hotkey(text)
+            self._hotkey_error = ""
+            ok = True
+        else:
+            old = parse_hotkey(self._settings.hotkey) or parse_hotkey(DEFAULT_HOTKEY)
+            user32.RegisterHotKey(None, HOTKEY_ID, *old)
+            self._hotkey_error = f"{text} is taken by another app."
+            ok = False
+        self.hotkeyChanged.emit()
+        return ok
+
+    @Slot()
+    def quit(self) -> None:
+        QGuiApplication.quit()
 
     stats = Property(QObject, lambda self: self._stats, constant=True)
     calendar = Property(QObject, lambda self: self._calendar, constant=True)
@@ -764,6 +982,7 @@ def main() -> int:
         return 0
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    existing_install = STATUS_FILE.exists()
     STATUS_FILE.unlink(missing_ok=True)
     app.setFont(pick_font())
     register_toast_app()
@@ -772,6 +991,8 @@ def main() -> int:
     problems: list[str] = []
     engine = QQmlApplicationEngine()
     engine.warnings.connect(lambda errors: problems.extend(e.toString() for e in errors))
+    engine.rootContext().setContextProperty("theme", bridge.theme)
+    engine.rootContext().setContextProperty("appSettings", bridge.settings)
     engine.setInitialProperties({"bridge": bridge})
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     if not engine.rootObjects():
@@ -790,8 +1011,14 @@ def main() -> int:
 
     hotkeys = HotkeyFilter(bridge.toggle)
     app.installNativeEventFilter(hotkeys)
-    if not user32.RegisterHotKey(None, HOTKEY_ID, *HOTKEY):
-        problems.insert(0, "Win+Alt+C is already taken by another app; use the desktop pill instead.")
+    bridge.register_hotkey()
+    if bridge.hotkeyError:
+        problems.insert(0, bridge.hotkeyError)
+
+    if bridge.settings.take_first_run() and not existing_install:
+        show_toast("Clock sheet is running",
+                   f"Press {bridge.settings.hotkey} or click the clock at the top of your screen. "
+                   "Settings are behind the gear icon.")
 
     if message:
         QTimer.singleShot(0, lambda: bridge.command(message))

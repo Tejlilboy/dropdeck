@@ -1,19 +1,16 @@
 .pragma library
 
 // Catppuccin Mocha palette (what Garuda's "Mokka" theme is built on).
-// WINDOWS ONLY: the greys below are neutral (no blue tint), built around the user's #1c1c1c
-// background with #404040 outlines. The colour accents are Mocha's. When syncing from
-// clock-hub/contents/ui/mocha.js, keep these greys.
-var crust    = "#141414";
-var mantle   = "#1c1c1c";
-var base     = "#242424";
-var surface0 = "#333333";
-var surface1 = "#404040";
-var surface2 = "#555555";
-var overlay0 = "#6e6e6e";
-var subtext0 = "#a8a8a8";
-var subtext1 = "#c0c0c0";
-var text     = "#dcdcdc";
+var crust    = "#11111b";
+var mantle   = "#181825";
+var base     = "#1e1e2e";
+var surface0 = "#313244";
+var surface1 = "#45475a";
+var surface2 = "#585b70";
+var overlay0 = "#6c7086";
+var subtext0 = "#a6adc8";
+var subtext1 = "#bac2de";
+var text     = "#cdd6f4";
 var lavender = "#b4befe";
 var blue     = "#89b4fa";
 var sapphire = "#74c7ec";

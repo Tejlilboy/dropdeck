@@ -41,7 +41,7 @@ Item {
         return Qt.formatDate(new Date(iso), "MMM d");
     }
     function syncInfo(st) {
-        if (!st) return { text: "", color: Mocha.overlay0 };
+        if (!st) return { text: "", color: theme.overlay0 };
         if (st.ahead > 0) return { text: "↑" + st.ahead, color: Mocha.peach };
         if (st.changed > 0) return { text: "●" + st.changed, color: Mocha.yellow };
         if (st.behind > 0) return { text: "↓" + st.behind, color: Mocha.sky };
@@ -114,8 +114,8 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: act.pressed ? Mocha.surface1 : act.containsMouse ? Mocha.surface0 : Mocha.crust
-            border.color: Mocha.surface0
+            color: act.pressed ? theme.surface1 : act.containsMouse ? theme.surface0 : theme.crust
+            border.color: theme.surface0
         }
         RowLayout {
             id: row
@@ -123,14 +123,14 @@ Item {
             spacing: 5
             Icon {
                 name: act.iconName
-                color: act.containsMouse ? Mocha.accent : Mocha.subtext0
+                color: act.containsMouse ? theme.accent : theme.subtext0
                 strokeWidth: 2.5
                 Layout.preferredWidth: 13
                 Layout.preferredHeight: 13
             }
             Text {
                 text: act.text
-                color: act.containsMouse ? Mocha.text : Mocha.subtext1
+                color: act.containsMouse ? theme.text : theme.subtext1
                 font.pixelSize: 11
                 font.bold: true
             }
@@ -146,8 +146,8 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: gh.cardRadius
-            color: Mocha.base
-            border.color: Mocha.surface0
+            color: theme.base
+            border.color: theme.surface0
             clip: true
 
             ListView {
@@ -174,7 +174,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 10
-                        color: repoRow.isSel ? Mocha.surface0 : "transparent"
+                        color: repoRow.isSel ? theme.surface0 : "transparent"
                     }
 
                     RowLayout {
@@ -185,7 +185,7 @@ Item {
 
                         Icon {
                             name: repoRow.modelData.isPrivate ? "lock" : "git-branch"
-                            color: repoRow.modelData.isPrivate ? Mocha.yellow : Mocha.overlay0
+                            color: repoRow.modelData.isPrivate ? Mocha.yellow : theme.overlay0
                             strokeWidth: 2.5
                             Layout.preferredWidth: 14
                             Layout.preferredHeight: 14
@@ -193,7 +193,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: repoRow.modelData.name
-                            color: repoRow.isSel ? Mocha.text : Mocha.subtext1
+                            color: repoRow.isSel ? theme.text : theme.subtext1
                             font.bold: true
                             elide: Text.ElideRight
                         }
@@ -202,7 +202,7 @@ Item {
                             implicitWidth: badge.implicitWidth + 12
                             implicitHeight: 18
                             radius: 9
-                            color: Mocha.crust
+                            color: theme.crust
                             border.color: repoRow.sync.color
                             Text {
                                 id: badge
@@ -216,19 +216,19 @@ Item {
                         Rectangle {
                             visible: !!repoRow.modelData.primaryLanguage
                             width: 8; height: 8; radius: 4
-                            color: repoRow.modelData.primaryLanguage ? (repoRow.modelData.primaryLanguage.color || Mocha.overlay0) : "transparent"
+                            color: repoRow.modelData.primaryLanguage ? (repoRow.modelData.primaryLanguage.color || theme.overlay0) : "transparent"
                         }
                         Text {
                             visible: !!repoRow.modelData.primaryLanguage
                             text: repoRow.modelData.primaryLanguage ? repoRow.modelData.primaryLanguage.name : ""
-                            color: Mocha.subtext0
+                            color: theme.subtext0
                             font.pixelSize: 12
                         }
                         Text {
                             Layout.preferredWidth: 56
                             horizontalAlignment: Text.AlignRight
                             text: gh.ago(repoRow.modelData.pushedAt)
-                            color: Mocha.overlay0
+                            color: theme.overlay0
                             font.pixelSize: 12
                         }
                     }
@@ -242,7 +242,7 @@ Item {
                 wrapMode: Text.Wrap
                 visible: repoList.count === 0
                 text: gh.loading ? "Loading repositories…" : (gh.error || "No repositories")
-                color: gh.error ? Mocha.subtext0 : Mocha.overlay0
+                color: gh.error ? theme.subtext0 : theme.overlay0
                 font.pixelSize: 12
             }
         }
@@ -252,8 +252,8 @@ Item {
             Layout.fillWidth: true
             implicitHeight: detailCol.implicitHeight + Units.largeSpacing * 2
             radius: gh.cardRadius
-            color: Mocha.base
-            border.color: Mocha.surface0
+            color: theme.base
+            border.color: theme.surface0
 
             ColumnLayout {
                 id: detailCol
@@ -266,14 +266,14 @@ Item {
                     spacing: 8
                     Text {
                         text: gh.repo ? gh.repo.name : "—"
-                        color: Mocha.text
+                        color: theme.text
                         font.bold: true
                     }
                     Text {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: gh.flash || gh.syncSentence(gh.repoLocal)
-                        color: gh.flash ? Mocha.text : Mocha.subtext0
+                        color: gh.flash ? theme.text : theme.subtext0
                         font.pixelSize: 12
                     }
                     Action {
@@ -309,20 +309,20 @@ Item {
                             spacing: 8
                             Text {
                                 text: commitRow.modelData.abbreviatedOid
-                                color: Mocha.overlay0
+                                color: theme.overlay0
                                 font.family: "Consolas"
                                 font.pixelSize: 11
                             }
                             Text {
                                 Layout.fillWidth: true
                                 text: commitRow.modelData.messageHeadline
-                                color: commitRow.containsMouse ? Mocha.text : Mocha.subtext1
+                                color: commitRow.containsMouse ? theme.text : theme.subtext1
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
                             }
                             Text {
                                 text: gh.ago(commitRow.modelData.committedDate)
-                                color: Mocha.overlay0
+                                color: theme.overlay0
                                 font.pixelSize: 11
                             }
                         }
@@ -331,7 +331,7 @@ Item {
                 Text {
                     visible: gh.repo !== null && gh.commits.length === 0
                     text: "No commits yet"
-                    color: Mocha.overlay0
+                    color: theme.overlay0
                     font.pixelSize: 12
                 }
 

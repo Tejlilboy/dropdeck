@@ -29,12 +29,12 @@ ColumnLayout {
         }
         Text {
             text: row.label
-            color: Mocha.subtext1
+            color: theme.subtext1
             Layout.fillWidth: true
         }
         Text {
             text: row.valueText
-            color: Mocha.text
+            color: theme.text
             font.bold: true
         }
     }
@@ -44,7 +44,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: Units.smallSpacing * 1.5
         radius: height / 2
-        color: Mocha.crust
+        color: theme.crust
 
         Rectangle {
             width: parent.width * row.f

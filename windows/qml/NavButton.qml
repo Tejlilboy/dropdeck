@@ -17,8 +17,8 @@ MouseArea {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: btn.pressed ? Mocha.surface1 : btn.containsMouse ? Mocha.surface0 : Mocha.crust
-        border.color: Mocha.surface0
+        color: btn.pressed ? theme.surface1 : btn.containsMouse ? theme.surface0 : theme.crust
+        border.color: theme.surface0
         border.width: 1
         Behavior on color { ColorAnimation { duration: Units.shortDuration } }
     }
@@ -30,7 +30,7 @@ MouseArea {
         height: width
         name: btn.iconName
         strokeWidth: 2.5
-        color: btn.containsMouse ? Mocha.accent : Mocha.subtext1
+        color: btn.containsMouse ? theme.accent : theme.subtext1
     }
 
     Text {
@@ -39,6 +39,6 @@ MouseArea {
         anchors.centerIn: parent
         text: btn.label
         font.bold: true
-        color: btn.containsMouse ? Mocha.text : Mocha.subtext1
+        color: btn.containsMouse ? theme.text : theme.subtext1
     }
 }

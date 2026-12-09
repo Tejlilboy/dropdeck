@@ -27,7 +27,7 @@ Item {
 
             PillGauge {
                 label: "CPU"
-                accent: Mocha.accent
+                accent: theme.accent
                 iconName: "cpu"
                 fraction: stats.num(stats.d.cpu) / 100
             }
@@ -76,8 +76,8 @@ Item {
             Layout.fillWidth: true
             implicitHeight: rowsGrid.implicitHeight + Units.largeSpacing * 2
             radius: Units.gridUnit * 0.75
-            color: Mocha.base
-            border.color: Mocha.surface0
+            color: theme.base
+            border.color: theme.surface0
             border.width: 1
 
             GridLayout {

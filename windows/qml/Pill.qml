@@ -58,8 +58,8 @@ Window {
             id: pill
             anchors.fill: parent
             radius: pillWin.radius
-            color: area.pressed ? Mocha.surface1 : area.containsMouse ? Mocha.surface0 : Mocha.mantle
-            border.color: Mocha.surface1
+            color: area.pressed ? theme.surface1 : area.containsMouse ? theme.surface0 : theme.mantle
+            border.color: theme.surface1
             border.width: 1
             Behavior on color { ColorAnimation { duration: Units.shortDuration } }
 
@@ -75,9 +75,9 @@ Window {
                 id: label
                 anchors.centerIn: parent
                 text: Qt.formatDate(pillWin.now, "MMM d,") + "  "
-                      + Qt.formatTime(pillWin.now, Qt.locale().timeFormat(Locale.ShortFormat))
+                      + Qt.formatTime(pillWin.now, (appSettings.use24h ? "HH:mm" : "h:mm AP"))
                 font.bold: true
-                color: Mocha.text
+                color: theme.text
             }
         }
     }
