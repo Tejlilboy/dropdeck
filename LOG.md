@@ -3,6 +3,20 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-09: [Windows] Own calendar events with Windows reminders
+
+- Click the events card (or its +), or double-click a day, to add an event: title, all-day or
+  start/end time (types "9", "930pm", "21:30"…), reminder (none/at start/5/15/30 min/1 h/1 day),
+  description. Click one of your events to edit or delete it. Enter saves, Esc cancels.
+- Stored in `%LOCALAPPDATA%\clocksheet\events.json`; blue dots/rows (holidays stay mauve/teal).
+- Reminders are Windows toasts (reminder scenario, stays until dismissed) under the registered
+  AppUserModelID `local.clocksheet` ("Clock sheet"), shown by a hidden PowerShell with the text
+  passed in env vars. The app keeps one single-shot timer to the next reminder (re-checked at
+  most every minute; none when there are no reminders). Reminders missed while the PC was off
+  fire on start if under 1 h late. All-day events remind relative to 9:00 AM.
+- Verified offscreen (QT_QPA_PLATFORM=offscreen + QT_QPA_FONTDIR) with a scratch events file;
+  test toast ran without error. Not verified by me: typing, clicks, the toast's look.
+
 ## 2026-12-09: [Windows] Autostart via Task Scheduler
 
 - After a reboot the Startup-folder shortcut didn't start the app (status.txt never rewritten;

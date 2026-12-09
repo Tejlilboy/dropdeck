@@ -5,6 +5,7 @@ The pill hides while the active window covers it (maximized/fullscreen apps).
 From a shell, while it runs:  pythonw clocksheet.py --toggle | --open <tab> | --close | --quit
 (a plain second start does nothing, so a duplicate autostart is harmless)
 """
+import base64
 import ctypes
 import ctypes.wintypes as wt
 import datetime as dt
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import winreg
 from pathlib import Path
 
@@ -29,7 +31,9 @@ HERE = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "clocksheet"
 STATUS_FILE = DATA_DIR / "status.txt"  # "OK", or the problems seen at startup
 GITHUB_CACHE = DATA_DIR / "github.json"
+EVENTS_FILE = DATA_DIR / "events.json"
 SERVER_NAME = "local.clocksheet"
+AUMID = "local.clocksheet"  # app id Windows shows reminder toasts under
 NO_WINDOW = subprocess.CREATE_NO_WINDOW  # pythonw would otherwise flash a console per git/wsl call
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -313,13 +317,130 @@ def us_holidays(y: int) -> list[tuple[dt.date, str, bool]]:
     ]
 
 
+ALL_DAY_REMINDER_AT = dt.time(9, 0)  # all-day events remind relative to 9:00 AM that day
+MISSED_REMINDER_GRACE = dt.timedelta(hours=1)  # reminders missed while off/asleep still fire if this recent
+# Shows a Windows toast; text arrives via environment variables so nothing is ever spliced into code.
+TOAST_PS = r"""
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+$t = [Security.SecurityElement]::Escape($env:CS_TITLE)
+$b = [Security.SecurityElement]::Escape($env:CS_BODY)
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml("<toast scenario='reminder'><visual><binding template='ToastGeneric'><text>$t</text><text>$b</text></binding></visual><actions><action content='Dismiss' arguments='dismiss' activationType='system'/></actions><audio src='ms-winsoundevent:Notification.Reminder'/></toast>")
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:CS_AUMID).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
+"""
+
+
+def register_toast_app() -> None:
+    """Unpackaged apps need an AppUserModelID registered under HKCU for their toasts to show."""
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"Software\Classes\AppUserModelId\{AUMID}") as key:
+        winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, "Clock sheet")
+
+
+def show_toast(title: str, body: str) -> None:
+    encoded = base64.b64encode(TOAST_PS.encode("utf-16-le")).decode()
+    env = {**os.environ, "CS_TITLE": title, "CS_BODY": body, "CS_AUMID": AUMID}
+    threading.Thread(target=lambda: subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+        env=env, capture_output=True, creationflags=NO_WINDOW, check=False), daemon=True).start()
+
+
+def time_text(hhmm: str) -> str:
+    return dt.datetime.strptime(hhmm, "%H:%M").strftime("%I:%M %p").lstrip("0")
+
+
+def remind_at(ev: dict) -> dt.datetime | None:
+    if ev.get("reminder", -1) < 0:
+        return None
+    day = dt.date.fromisoformat(ev["date"])
+    at = ALL_DAY_REMINDER_AT if ev["allDay"] else dt.time.fromisoformat(ev["start"])
+    return dt.datetime.combine(day, at) - dt.timedelta(minutes=ev["reminder"])
+
+
 class Calendar(QObject):
+    """US holidays plus the user's own events (events.json), and their Windows reminders."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        try:
+            self._events: list[dict] = json.loads(EVENTS_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self._events = []
+        self._timer = QTimer(self, singleShot=True)
+        self._timer.timeout.connect(self._check_reminders)
+        self._check_reminders()
+
+    def _save(self) -> None:
+        tmp = EVENTS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._events, indent=1), encoding="utf-8")
+        tmp.replace(EVENTS_FILE)
+
     @Slot(int, result="QVariantMap")
-    def holidays(self, year: int) -> dict:
+    def events(self, year: int) -> dict:
+        """{"yyyy-MM-dd": [event]}: holidays first, then own events (all-day first, then by time)."""
         out: dict[str, list] = {}
         for day, name, federal in us_holidays(year):
-            out.setdefault(day.isoformat(), []).append({"title": name, "federal": federal})
+            out.setdefault(day.isoformat(), []).append({"title": name, "kind": "holiday", "federal": federal})
+        for ev in sorted(self._events, key=lambda e: (e["date"], not e["allDay"], e["start"])):
+            if ev["date"].startswith(f"{year}-"):
+                out.setdefault(ev["date"], []).append({**ev, "kind": "user"})
         return out
+
+    @Slot("QVariantMap")
+    def saveEvent(self, data: dict) -> None:
+        ev = {
+            "id": data.get("id") or uuid.uuid4().hex,
+            "date": dt.date.fromisoformat(str(data["date"])).isoformat(),
+            "allDay": bool(data.get("allDay")),
+            "start": dt.time.fromisoformat(str(data.get("start") or "09:00")).strftime("%H:%M"),
+            "end": dt.time.fromisoformat(str(data["end"])).strftime("%H:%M") if data.get("end") else "",
+            "title": str(data.get("title") or "").strip() or "Untitled",
+            "description": str(data.get("description") or "").strip(),
+            "reminder": int(data.get("reminder", -1)),
+        }
+        at = remind_at(ev)
+        if at and at <= dt.datetime.now():
+            ev["notified"] = True  # don't fire for a reminder time that was already past when saved
+        self._events = [e for e in self._events if e["id"] != ev["id"]] + [ev]
+        self._save()
+        self.changed.emit()
+        self._check_reminders()
+
+    @Slot(str)
+    def deleteEvent(self, event_id: str) -> None:
+        self._events = [e for e in self._events if e["id"] != event_id]
+        self._save()
+        self.changed.emit()
+        self._check_reminders()
+
+    def _check_reminders(self) -> None:
+        now = dt.datetime.now()
+        upcoming = None
+        dirty = False
+        for ev in self._events:
+            at = remind_at(ev)
+            if at is None or ev.get("notified"):
+                continue
+            if at <= now:
+                if now - at < MISSED_REMINDER_GRACE:
+                    when = "All day" if ev["allDay"] else time_text(ev["start"]) + \
+                        (f" – {time_text(ev['end'])}" if ev["end"] else "")
+                    day = dt.date.fromisoformat(ev["date"])
+                    if day != now.date():
+                        when = f"{day:%a, %b} {day.day} · {when}"
+                    show_toast(ev["title"], "\n".join(filter(None, [when, ev["description"]])))
+                ev["notified"] = True
+                dirty = True
+            elif upcoming is None or at < upcoming:
+                upcoming = at
+        if dirty:
+            self._save()
+        if upcoming:
+            # Re-check at least every minute so sleep/resume and clock changes can't skip a reminder.
+            self._timer.start(int(min(60.0, max(1.0, (upcoming - now).total_seconds())) * 1000))
+        else:
+            self._timer.stop()
 
 
 # ── GitHub: `gh` (Windows, else the one logged in inside WSL) + local clones ─
@@ -645,6 +766,7 @@ def main() -> int:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     STATUS_FILE.unlink(missing_ok=True)
     app.setFont(pick_font())
+    register_toast_app()
 
     bridge = Bridge(app.primaryScreen().geometry())
     problems: list[str] = []
