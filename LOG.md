@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what changed, why, and anything left open.
 
+## 2026-12-09: GitHub tab reworked (heatmap removed)
+
+- User found the contribution heatmap not useful. Repos list moved to the top; the heatmap
+  was replaced (user picked ideas 1, 3, 6 of 6 offered) by a card for the hovered repo:
+  local sync status ("2 uncommitted changes · 2 commits to push") with a Push button,
+  its last 3 commits (click opens), and quick actions: New repo, Profile, Site, Copy clone URL.
+- Repo rows show a local sync badge (↑ unpushed, ● uncommitted, ↓ behind, ✓ synced) for repos
+  cloned on this PC. Only `kde-desktop-widgets` is cloned here currently.
+- "Behind" only reflects the last fetch (no automatic `git fetch`).
+- Push button not click-tested by Claude (it would really push); user should try it.
+- Ideas not picked: notifications inbox, Actions/deploy status, open issues & PRs.
+
 ## 2026-12-09: GitHub tab on the clock sheet
 
 - New third tab (sheet only; the panel's fallback popup still has 2 tabs): contribution heatmap
