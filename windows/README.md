@@ -24,9 +24,12 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 
 ## Using it
 
-- **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc** or
-  clicking elsewhere closes it. **Left/Right**, **Ctrl+Tab** or **1–5** switch pages; it
-  remembers the last one. Each page has its own width, and the deck glides between them.
+- **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc**
+  closes it too, and so does clicking elsewhere while **Auto hide** is on (the default). With
+  Auto hide off, the deck stays open until you press the hotkey or Esc; it steps aside while a
+  fullscreen or borderless-fullscreen app is in front and comes back when that app leaves.
+- **Left/Right**, **Ctrl+Tab** or **1–5** switch pages; it remembers the last one. Each page has
+  its own size, and the deck glides between them. Clicks beside the deck go to the apps below.
 - **The pill:** a small clock at the top-center of the desktop. Click it to open the deck. It
   slides away after 10 s without the mouse nearby and whenever a maximized or fullscreen
   window covers that spot; move the mouse to the top-center to bring it back.
@@ -58,7 +61,11 @@ The gear next to the page tabs:
 - 12 or 24-hour clock
 - holiday country (26 countries, or none)
 - GitHub page: show/hide, and revoke access
-- colours: Neutral, Catppuccin, Black and Light presets, or pick each colour yourself
+- auto hide: close when you click elsewhere, or stay until the hotkey
+- customize size: when on, close settings and drag the deck's left, right or bottom edge (or a
+  bottom corner). Each page keeps its own size; **Reset sizes** goes back to the defaults
+- colours: Neutral, Catppuccin, Black and Light presets, or click any colour circle for a colour
+  wheel (hue and saturation on the wheel, brightness on the bar) or type a hex code
 - start with Windows, and Quit
 
 ## Privacy

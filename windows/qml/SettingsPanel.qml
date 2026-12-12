@@ -8,6 +8,7 @@ Rectangle {
     id: panel
 
     required property QtObject bridge
+    required property QtObject deck // the Sheet: customize mode and page sizes
 
     visible: false
     radius: Units.gridUnit * 0.75
@@ -25,7 +26,7 @@ Rectangle {
         visible = true;
         forceActiveFocus();
     }
-    function close() { visible = false; }
+    function close() { picker.close(); visible = false; }
 
     function loadHotkey() {
         const parts = appSettings.hotkey.split("+");
@@ -64,7 +65,7 @@ Rectangle {
         onClicked: panel.forceActiveFocus()
     }
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Escape) close();
+        if (event.key === Qt.Key_Escape) { if (picker.visible) picker.close(); else close(); }
         else if (![Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Up, Qt.Key_Down].includes(event.key)) return;
         event.accepted = true;
     }
@@ -189,6 +190,41 @@ Rectangle {
                     }
                 }
 
+                Heading { text: "AUTO HIDE" }
+                RowLayout {
+                    spacing: 4
+                    Chip { text: "On"; selected: appSettings.autoHide; onClicked: appSettings.autoHide = true }
+                    Chip { text: "Off"; selected: !appSettings.autoHide; onClicked: appSettings.autoHide = false }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: theme.overlay0
+                    text: appSettings.autoHide
+                          ? "Closes when you click anywhere else."
+                          : "Stays open until you press " + appSettings.hotkey + " or Esc. Steps aside for fullscreen apps and comes back after."
+                }
+
+                Heading { text: "CUSTOMIZE SIZE" }
+                RowLayout {
+                    spacing: 4
+                    Chip { text: "On"; selected: panel.deck.customize; onClicked: panel.deck.customize = true }
+                    Chip { text: "Off"; selected: !panel.deck.customize; onClicked: panel.deck.customize = false }
+                    Chip {
+                        visible: panel.deck.hasCustomSizes
+                        text: "Reset sizes"
+                        onClicked: panel.deck.resetSizes()
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: theme.overlay0
+                    text: "When on, close settings and drag the deck's left, right or bottom edge. Each page keeps its own size."
+                }
+
                 Heading { text: "START WITH WINDOWS" }
                 RowLayout {
                     spacing: 4
@@ -243,12 +279,21 @@ Rectangle {
                         required property var modelData
                         spacing: 8
                         Label { text: panel.roleNames[roleRow.modelData.role] }
-                        Rectangle {
-                            Layout.preferredWidth: 22
-                            Layout.preferredHeight: 22
-                            radius: 11
-                            color: roleRow.modelData.value
-                            border.color: theme.overlay0
+                        MouseArea { // opens the colour wheel
+                            Layout.preferredWidth: 26
+                            Layout.preferredHeight: 26
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: picker.openFor(roleRow.modelData.role, panel.roleNames[roleRow.modelData.role], roleRow.modelData.value)
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.containsMouse ? 26 : 22
+                                height: width
+                                radius: width / 2
+                                color: roleRow.modelData.value
+                                border.color: parent.containsMouse ? theme.text : theme.overlay0
+                                Behavior on width { NumberAnimation { duration: 100 } }
+                            }
                         }
                         Field {
                             id: hex
@@ -271,9 +316,19 @@ Rectangle {
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "Hex, e.g. #1c1c1c. Highlight: selected tab, today, borders."
+                    text: "Click a circle for the colour wheel, or type a hex code. Highlight: selected tab, today, borders."
                 }
             }
         }
+    }
+
+    ColorPicker {
+        id: picker
+        objectName: "colorPicker"
+        x: Math.round(panel.width / 2) + 2
+        y: 8
+        width: panel.width - x - 8
+        height: Math.min(250, panel.height - 16)
+        onFinished: panel.forceActiveFocus()
     }
 }

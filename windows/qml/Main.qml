@@ -10,16 +10,22 @@ QtObject {
     property var sheet: null
     property int pendingTab: -1
 
-    function openSheet(tab) {
+    property bool pendingActivate: true
+    // With Auto hide off, a fullscreen app pushes the deck away and it comes back afterwards.
+    property bool restoreAfterFullscreen: false
+
+    function openSheet(tab, activate) {
         unload.stop();
         if (sheet) {
-            sheet.open(tab);
+            sheet.open(tab, activate);
         } else {
             pendingTab = tab;
+            pendingActivate = activate !== false;
             sheets.active = true; // onObjectAdded opens it
         }
     }
     function toggleSheet() {
+        restoreAfterFullscreen = false;
         if (sheet && sheet.visible) sheet.close();
         else openSheet(-1);
     }
@@ -38,7 +44,8 @@ QtObject {
         }
         onObjectAdded: (index, object) => {
             root.sheet = object;
-            object.open(root.pendingTab);
+            object.open(root.pendingTab, root.pendingActivate);
+            root.pendingActivate = true;
         }
         onObjectRemoved: root.sheet = null
     }
@@ -52,6 +59,19 @@ QtObject {
         target: root.bridge
         function onToggleRequested() { root.toggleSheet(); }
         function onOpenRequested(tab) { root.openSheet(tab); }
-        function onCloseRequested() { if (root.sheet) root.sheet.close(); }
+        function onCloseRequested() { root.restoreAfterFullscreen = false; if (root.sheet) root.sheet.close(); }
+        function onFullscreenChanged() {
+            if (appSettings.autoHide) {
+                root.restoreAfterFullscreen = false;
+            } else if (root.bridge.fullscreenActive) {
+                if (root.sheet && root.sheet.visible) {
+                    root.restoreAfterFullscreen = true;
+                    root.sheet.close();
+                }
+            } else if (root.restoreAfterFullscreen) {
+                root.restoreAfterFullscreen = false;
+                root.openSheet(-1, false);
+            }
+        }
     }
 }

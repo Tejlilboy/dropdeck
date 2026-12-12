@@ -9,7 +9,7 @@ This repo holds two takes on the same idea:
 
 | | What | Status |
 |---|---|---|
-| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer | v0.3.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
+| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer, resizable pages, colour wheel | v0.4.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
 | [**Linux (KDE Plasma 6)**](#linux-kde-plasma-6) | The original: a clock sheet plus other desktop customizations for KDE Plasma 6 on Garuda Linux (Mokka theme) | personal setup, installed by hand |
 
 ## Windows

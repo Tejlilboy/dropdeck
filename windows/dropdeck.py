@@ -25,11 +25,11 @@ from pathlib import Path
 
 import psutil
 from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Property, QRect, QSettings, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QRegion, QWindow
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 FROZEN = getattr(sys, "frozen", False)  # running as the installed Dropdeck.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Dropdeck"
@@ -419,6 +419,10 @@ class AppSettings(QObject):
                           lambda self, v: self._put("showGitHub", bool(v)), notify=changed)
     countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
     version = Property(str, lambda self: APP_VERSION, constant=True)
+    # On: the deck closes when you click elsewhere. Off: it stays until the hotkey (or Esc),
+    # stepping aside while a fullscreen app is in front.
+    autoHide = Property(bool, lambda self: self._bool("autoHide", True),
+                        lambda self, v: self._put("autoHide", bool(v)), notify=changed)
     githubAllowed = Property(bool, lambda self: self._bool("githubAllowed", False),
                              lambda self, v: self._put("githubAllowed", bool(v)), notify=changed)
 
@@ -1292,6 +1296,7 @@ class Bridge(QObject):
     openRequested = Signal(int)   # tab index, -1 = last used
     closeRequested = Signal()
     pillHiddenChanged = Signal()
+    fullscreenChanged = Signal()
     sheetOpenChanged = Signal()
     hotkeyChanged = Signal()
 
@@ -1307,6 +1312,7 @@ class Bridge(QObject):
         self._hotkey_error = ""
         self._pill_hidden = False
         self._covered = False
+        self._fullscreen = False
         self._sheet_open = False
         self._last_activity = time.monotonic()
         self._pid = os.getpid()
@@ -1358,6 +1364,14 @@ class Bridge(QObject):
     github = Property(QObject, lambda self: self._github, constant=True)
     screenRect = Property(QRect, lambda self: self._screen_rect, constant=True)
     pillHidden = Property(bool, lambda self: self._pill_hidden, notify=pillHiddenChanged)
+    # A fullscreen (or borderless fullscreen) app is in front on the primary screen.
+    fullscreenActive = Property(bool, lambda self: self._fullscreen, notify=fullscreenChanged)
+
+    @Slot(QObject, int, int, int, int)
+    def setInputRegion(self, window: QObject, x: int, y: int, w: int, h: int) -> None:
+        """Clip a window to one rectangle, so clicks on its transparent rest reach the apps below."""
+        if isinstance(window, QWindow):
+            window.setMask(QRegion(x, y, max(1, w), max(1, h)))
 
     def _get_sheet_open(self) -> bool:
         return self._sheet_open
@@ -1390,6 +1404,7 @@ class Bridge(QObject):
         now = time.monotonic()
 
         hwnd = user32.GetForegroundWindow()
+        fullscreen = False
         pid = wt.DWORD()
         user32.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
         if hwnd and pid.value != self._pid:  # our own sheet being active changes nothing
@@ -1399,6 +1414,14 @@ class Bridge(QObject):
                 r = window_rect(hwnd)
                 self._covered = (r.left < cx + PILL_ZONE_HALF_WIDTH and r.right > cx - PILL_ZONE_HALF_WIDTH
                                  and r.top < PILL_ZONE_HEIGHT and r.bottom > 0)
+                fullscreen = (r.left <= 0 and r.top <= 0 and r.right >= user32.GetSystemMetrics(0)
+                              and r.bottom >= user32.GetSystemMetrics(1))
+
+        # Our own window in front means nothing fullscreen is in front (so clicking back into a
+        # fullscreen game after opening the deck over it counts as entering fullscreen again).
+        if hwnd and fullscreen != self._fullscreen:
+            self._fullscreen = fullscreen
+            self.fullscreenChanged.emit()
 
         pt = wt.POINT()
         user32.GetCursorPos(ctypes.byref(pt))

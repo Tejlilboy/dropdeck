@@ -3,6 +3,28 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-12: [Windows] v0.4.0: Auto hide setting, resizable pages, colour wheel
+
+- Auto hide (setting, default on = old behaviour). Off: the deck ignores losing focus and stays
+  until the hotkey/Esc. Bridge polls the foreground window (the existing 250 ms pill poll) and
+  reports `fullscreenActive` when a window other than ours covers the whole primary screen;
+  Main.qml then hides the deck and reopens it (without taking focus) when the app leaves. Our own
+  window in front counts as "not fullscreen", so clicking back into a game after opening the deck
+  over it hides it again. Hotkey/close clears the pending restore.
+- The sheet window now has an input region (`QWindow.setMask`, one rectangle around the body and
+  flare, + 6 px for the resize grip): clicks in the transparent margins reach the apps below.
+  While a size glides the region covers both sizes and shrinks when the glide ends, so it isn't
+  reset every frame.
+- Customize size (setting): edge/corner handles (left, right, bottom, bottom corners) with a size
+  readout; side edges move symmetrically since the deck is centred. Sizes per page in
+  `Deck/pageSizes` (JSON), clamped to 480x320 .. screen (max 1600x1000); Reset sizes clears
+  them. Height now glides like width. The native window is resized only when the largest page
+  changes, or to the maximum while customize mode is on, so dragging never resizes it.
+- Colour wheel (ColorPicker.qml): hue = ConicalGradient, saturation = white RadialGradient,
+  brightness = black overlay + bar (exact HSV, all QtQuick.Shapes, no shaders). Applies live,
+  throttled to one theme write per 60 ms; Esc/Enter/Done close it.
+- Not testable offscreen: the input region and real fullscreen detection; check on the desktop.
+
 ## 2026-12-11: [Windows] v0.3.0: Dashboard and Media pages, per-page widths
 
 - Pages are now 1 Dashboard, 2 Media, 3 Calendar, 4 System, 5 GitHub (keys 1–5 jump to them;
