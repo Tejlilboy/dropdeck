@@ -19,12 +19,20 @@ Download `Dropdeck-Setup-<version>.exe` from the
 **Win+Alt+C**. No admin rights or Python needed. The installer isn't code-signed yet, so Windows
 may ask you to confirm (**More info** → **Run anyway**).
 
-Features, privacy details and build instructions: [windows/README.md](windows/README.md).
+- **Five pages:** Dashboard, Media, Calendar, System, GitHub (keys 1–5).
+- **Media controls** for YouTube, YouTube Music, Spotify and anything else in Windows' media
+  controls: cover art, seek, skip, app and system volume.
+- **Stay open or auto hide:** close on click-away, or keep the deck up until you press the
+  hotkey; it steps aside for fullscreen apps and comes back after.
+- **Resize each page** by dragging its edges in customize mode; the deck glides between sizes.
+- **Your colours:** presets or a colour wheel for every colour.
+
+Full feature list, privacy details and build instructions: [windows/README.md](windows/README.md).
 
 | | |
 |---|---|
 | ![Media page](windows/docs/media.png) | ![Calendar page](windows/docs/calendar.png) |
-| ![System page](windows/docs/system.png) | ![Settings](windows/docs/settings.png) |
+| ![System page](windows/docs/system.png) | ![Settings with the colour wheel](windows/docs/settings.png) |
 
 ## Linux (KDE Plasma 6)
 

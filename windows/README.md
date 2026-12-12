@@ -2,14 +2,15 @@
 
 A deck of pages that drops down from the top edge of your screen: a dashboard, now playing with
 media controls, a calendar with your own events and reminders, live system stats, and your
-GitHub work. Press a hotkey, take a look, press Esc.
+GitHub work. Press a hotkey, take a look, press Esc, or keep it open while you work.
 
 ![Dashboard](docs/dashboard.png)
 
 | | |
 |---|---|
 | ![Media page](docs/media.png) | ![Calendar page](docs/calendar.png) |
-| ![System page](docs/system.png) | ![Settings](docs/settings.png) |
+| ![System page](docs/system.png) | ![Settings with the colour wheel](docs/settings.png) |
+| ![Resizing a page in customize mode](docs/customize.png) | |
 
 ## Install
 
