@@ -1,13 +1,14 @@
 # Dropdeck for Windows
 
-A deck of pages that drops down from the top edge of your screen: a calendar with your own
-events and reminders, live system stats, and your GitHub work. Press a hotkey, take a look,
-press Esc. More pages are on the way.
+A deck of pages that drops down from the top edge of your screen: a dashboard, now playing with
+media controls, a calendar with your own events and reminders, live system stats, and your
+GitHub work. Press a hotkey, take a look, press Esc.
 
-![Calendar page](docs/calendar.png)
+![Dashboard](docs/dashboard.png)
 
 | | |
 |---|---|
+| ![Media page](docs/media.png) | ![Calendar page](docs/calendar.png) |
 | ![System page](docs/system.png) | ![Settings](docs/settings.png) |
 
 ## Install
@@ -24,8 +25,8 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 ## Using it
 
 - **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc** or
-  clicking elsewhere closes it. **Left/Right** or **Ctrl+Tab** switch pages; it remembers the
-  last one.
+  clicking elsewhere closes it. **Left/Right**, **Ctrl+Tab** or **1–5** switch pages; it
+  remembers the last one. Each page has its own width, and the deck glides between them.
 - **The pill:** a small clock at the top-center of the desktop. Click it to open the deck. It
   slides away after 10 s without the mouse nearby and whenever a maximized or fullscreen
   window covers that spot; move the mouse to the top-center to bring it back.
@@ -33,13 +34,20 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 
 ### Pages
 
-- **Calendar:** month view with week numbers and day-of-year, public holidays for your country,
+1. **Dashboard:** a synopsis of everything: now playing with play/pause and skip, today's events
+   (or the next one coming up), CPU/GPU/RAM/VRAM, and repositories that need pushing. Click a card
+   to open its page.
+2. **Media:** whatever is playing in Windows' media controls: YouTube or YouTube Music in your
+   browser, Spotify, and so on. Cover art, title and artist, a progress bar you can click to seek,
+   play/pause, previous/next, and volume sliders for the playing app and the whole system (click
+   the speaker to mute). When several apps are playing, pick one at the top.
+3. **Calendar:** month view with week numbers and day-of-year, public holidays for your country,
   and your own events. Click a day to add one: title, time or all-day, description and a Windows
   reminder (5 min to 1 day before). Reminders show as normal Windows notifications; ones missed
   while the PC was off still fire if they're less than an hour late.
-- **System:** CPU, GPU and video memory (from Windows performance counters), RAM, swap, disk,
+4. **System:** CPU, GPU and video memory (from Windows performance counters), RAM, swap, disk,
   network, uptime, and Wi-Fi and battery on machines that have them.
-- **GitHub:** your recently pushed repositories, latest commits, and which local copies have
+5. **GitHub:** your recently pushed repositories, latest commits, and which local copies have
   unpushed or uncommitted work, with a one-click Push. See [Privacy](#privacy).
 
 ### Settings
@@ -57,6 +65,8 @@ The gear next to the page tabs:
 
 - Everything stays on your PC: events in `%LOCALAPPDATA%\Dropdeck`, settings in
   `HKCU\Software\Dropdeck`. Nothing is uploaded and there's no telemetry.
+- The Media page reads the same now-playing info Windows shows in its own media controls, only
+  while the deck is open on the Dashboard or Media page, and keeps none of it.
 - **The GitHub page asks first.** Until you click **Allow**, Dropdeck doesn't run GitHub CLI,
   doesn't read any existing GitHub sign-in, and doesn't look through your folders. After you
   allow it:
@@ -77,7 +87,8 @@ entry and your settings, and asks whether to delete your calendar events too.
 ## Building from source
 
 The app is Python + Qt Quick (PySide6): `dropdeck.py` (Windows integration: hotkey, pill
-visibility, stats, events and reminders, GitHub, settings, theme) and `qml/` (the UI).
+visibility, stats, media sessions and volume, events and reminders, GitHub, settings, theme) and
+`qml/` (the UI; one `*Tab.qml` per page, widths and order in `Sheet.qml`).
 
 **Installer:** needs [uv](https://docs.astral.sh/uv/) and
 [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
@@ -103,8 +114,8 @@ powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1          # remove
 ```
 
 **Command line** (installed: `Dropdeck.exe`; from source: `pythonw dropdeck.py`):
-`--toggle`, `--open <page>` (0 Calendar, 1 System, 2 GitHub), `--close`, `--quit`,
-`--autostart on|off`.
+`--toggle`, `--open <page>` (0 Dashboard, 1 Media, 2 Calendar, 3 System, 4 GitHub), `--close`,
+`--quit`, `--autostart on|off`, `--selftest <file.json>` (checks the media and volume libraries load).
 
 Other notes:
 - Startup problems are written to `%LOCALAPPDATA%\Dropdeck\status.txt` ("OK" when fine).

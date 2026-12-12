@@ -3,6 +3,24 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-11: [Windows] v0.3.0: Dashboard and Media pages, per-page widths
+
+- Pages are now 1 Dashboard, 2 Media, 3 Calendar, 4 System, 5 GitHub (keys 1–5 jump to them;
+  `--open` indices changed to match; the remembered page restarts at Dashboard).
+- Media: Windows' media sessions (GlobalSystemMediaTransportControls via PyWinRT) for browsers
+  (YouTube / YouTube Music), Spotify etc.: cover art (rounded by painting the corners, no shader
+  effects), title/artist/album, progress interpolated between updates and click-to-seek,
+  play/pause/prev/next, app volume (the session's process via pycaw) and system volume + mute.
+  WinRT runs on its own asyncio thread so it never touches the Qt thread's COM apartment; polls
+  1 Hz only while Dashboard or Media is on screen.
+- Dashboard: cards for now playing (with controls), today / next event, CPU/GPU/RAM/VRAM, and
+  GitHub. The GitHub card only reads the cache (`cachedLocal`, `cacheAge`), never runs gh or
+  wakes WSL. Click a card to open its page.
+- Each page has a width (720/540/610/590/650; 640 minimum while settings are open). The window
+  stays at the widest size and the body glides (320 ms); clicks in the transparent margins close
+  the deck. Tabs are icons; the selected one expands to show its name.
+- Stats/media sampling is controlled by Sheet.qml (one place) instead of each page.
+- `--selftest <file>` checks that the media and volume libraries load (used on the frozen build).
 ## 2026-12-09: Public: repo renamed to Tejlilboy/dropdeck, v0.2.0 released
 
 - Repo renamed `kde-desktop-widgets` → `dropdeck` (GitHub redirects the old URL) and made public

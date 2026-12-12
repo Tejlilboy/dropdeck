@@ -9,10 +9,7 @@ Item {
     id: stats
 
     required property QtObject source // bridge.stats
-    property bool active: false       // sampling runs only while the tab is visible
     readonly property var d: source.data
-
-    onActiveChanged: source.setActive(active)
 
     function num(v) { return typeof v === "number" && !isNaN(v) ? v : 0; }
 

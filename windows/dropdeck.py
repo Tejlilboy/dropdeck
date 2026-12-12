@@ -5,6 +5,7 @@ The pill hides while the active window covers it (maximized/fullscreen apps).
 From a shell, while it runs:  pythonw dropdeck.py --toggle | --open <tab> | --close | --quit
 (a plain second start does nothing, so a duplicate autostart is harmless)
 """
+import asyncio
 import base64
 import ctypes
 import ctypes.wintypes as wt
@@ -28,7 +29,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 FROZEN = getattr(sys, "frozen", False)  # running as the installed Dropdeck.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Dropdeck"
@@ -183,7 +184,7 @@ def wifi_status() -> dict | None:
 
 
 class Stats(QObject):
-    """Samples once a second, only while the System tab is visible."""
+    """Samples once a second, only while a page that shows stats (Dashboard, System) is visible."""
     changed = Signal()
 
     def __init__(self, parent=None):
@@ -877,6 +878,19 @@ class GitHub(QObject):
                 self._fetching = False
         self._thread(work)
 
+    # For the dashboard: what the GitHub page last saw, without running gh or waking WSL.
+    @Slot(result=str)
+    def cachedLocal(self) -> str:
+        return self._last_scan[2] if self._last_scan and self._allowed() else ""
+
+    @Slot(result=float)
+    def cacheAge(self) -> float:
+        """Seconds since the cached GitHub data was fetched (-1 if there is none)."""
+        try:
+            return time.time() - GITHUB_CACHE.stat().st_mtime if self._allowed() else -1.0
+        except OSError:
+            return -1.0
+
     @Slot(str)
     def scanLocal(self, owner: str) -> None:
         if self._scanning or not self._allowed():
@@ -984,6 +998,227 @@ def class_name(hwnd: int) -> str:
 
 
 # ── Colours: five user-picked roles; every other shade is derived from them ─
+MEDIA_POLL_MS = 1000
+# Media apps as Windows names them -> (display name, process whose volume we control)
+MEDIA_APPS = [("chrome", "Chrome", "chrome.exe"), ("msedge", "Edge", "msedge.exe"), ("firefox", "Firefox", "firefox.exe"),
+              ("308046b0af4a39cb", "Firefox", "firefox.exe"), ("brave", "Brave", "brave.exe"), ("opera", "Opera", "opera.exe"),
+              ("spotify", "Spotify", "spotify.exe"), ("vlc", "VLC", "vlc.exe"), ("zunemusic", "Media Player", "Microsoft.Media.Player.exe")]
+
+
+def media_app(app_id: str) -> tuple[str, str]:
+    """Friendly name and audio process name for a media session's app id ("Chrome", "Spotify.exe", ...)."""
+    low = app_id.lower()
+    for key, name, exe in MEDIA_APPS:
+        if key in low:
+            return name, exe
+    base = re.split(r"[!\\/]", app_id)[-1]
+    exe = base if base.lower().endswith(".exe") else ""
+    return (base[:-4] if exe else base) or "Media", exe
+
+
+class Media(QObject):
+    """Now playing, via Windows' media controls (the same sessions the volume flyout shows): browsers
+    (YouTube, YouTube Music...), Spotify and so on. Also system volume and the playing app's volume.
+    Polls once a second, and only while a page that shows it is visible. The WinRT calls run on a
+    private asyncio thread, so they never touch the Qt thread's COM apartment."""
+    changed = Signal()
+    _result = Signal(dict)   # from the asyncio thread
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._state: dict = {"hasSession": False, "sessions": []}
+        self._volume: dict = {}
+        self._selected = ""            # app id the user picked; "" = whatever Windows calls current
+        self._cover_key = None
+        self._cover = ""
+        self._busy = False
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._mgr = None
+        self._timer = QTimer(self, interval=MEDIA_POLL_MS)
+        self._timer.timeout.connect(self._tick)
+        self._result.connect(self._apply)
+
+    def _get_state(self) -> dict:
+        return {**self._state, **self._volume, "cover": self._cover}
+
+    state = Property("QVariantMap", _get_state, notify=changed)
+
+    @Slot(bool)
+    def setActive(self, on: bool) -> None:
+        if not on:
+            self._timer.stop()
+            return
+        if not self._timer.isActive():
+            self._timer.start()
+            self._tick()
+
+    # ---- asyncio side -----------------------------------------------------------------------
+    def _run(self, coro_fn, *args) -> None:
+        if self._loop is None:
+            self._loop = asyncio.new_event_loop()
+            threading.Thread(target=self._loop.run_forever, daemon=True, name="media").start()
+        asyncio.run_coroutine_threadsafe(coro_fn(*args), self._loop)
+
+    async def _manager(self):
+        if self._mgr is None:
+            from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+            self._mgr = await Manager.request_async()
+        return self._mgr
+
+    async def _session(self):
+        mgr = await self._manager()
+        sessions = list(mgr.get_sessions())
+        pick = next((s for s in sessions if s.source_app_user_model_id == self._selected), None)
+        return pick or mgr.get_current_session() or (sessions[0] if sessions else None), sessions
+
+    async def _read(self) -> None:
+        try:
+            session, sessions = await self._session()
+            out: dict = {"hasSession": session is not None,
+                         "sessions": [{"id": s.source_app_user_model_id, "name": media_app(s.source_app_user_model_id)[0]}
+                                      for s in sessions]}
+            if session is not None:
+                app_id = session.source_app_user_model_id
+                props = await session.try_get_media_properties_async()
+                info = session.get_playback_info()
+                tl = session.get_timeline_properties()
+                ctrl = info.controls
+                name, exe = media_app(app_id)
+                updated = tl.last_updated_time
+                out.update({
+                    "id": app_id, "source": name, "exe": exe,
+                    "title": props.title or "", "artist": props.artist or "", "album": props.album_title or "",
+                    "playing": int(info.playback_status) == 4,  # GlobalSystemMediaTransportControlsSessionPlaybackStatus.PLAYING
+                    "canPlayPause": bool(ctrl.is_play_pause_toggle_enabled or ctrl.is_play_enabled or ctrl.is_pause_enabled),
+                    "canNext": bool(ctrl.is_next_enabled), "canPrev": bool(ctrl.is_previous_enabled),
+                    "canSeek": bool(ctrl.is_playback_position_enabled),
+                    "position": tl.position.total_seconds(), "duration": max(0.0, (tl.end_time - tl.start_time).total_seconds()),
+                    "updatedAt": updated.timestamp() * 1000 if updated and updated.year > 1601 else 0,
+                    "rate": info.playback_rate or 1.0,
+                })
+                key = (app_id, out["title"], out["artist"], out["album"])
+                if key != self._cover_key:
+                    out["coverData"] = await self._thumbnail(props)
+                    out["coverKey"] = key
+            self._result.emit(out)
+        except Exception as e:  # the API can fail while apps start/stop; try again next tick
+            self._result.emit({"error": str(e)})
+
+    @staticmethod
+    async def _thumbnail(props) -> str:
+        if not props.thumbnail:
+            return ""
+        from winrt.windows.storage.streams import Buffer, InputStreamOptions
+        stream = await props.thumbnail.open_read_async()
+        size = min(int(stream.size), 4 * 1024 * 1024)
+        if size <= 0:
+            return ""
+        buf = Buffer(size)
+        await stream.read_async(buf, size, InputStreamOptions.READ_AHEAD)
+        data = bytes(buf)
+        mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+        return f"data:{mime};base64," + base64.b64encode(data).decode()
+
+    async def _command(self, name: str, *args) -> None:
+        try:
+            session, _ = await self._session()
+            if session is not None:
+                await getattr(session, name)(*args)
+        except Exception:
+            pass
+        await asyncio.sleep(0.15)  # let the app update its state, then show it right away
+        await self._read()
+
+    # ---- Qt side ------------------------------------------------------------------------------
+    def _tick(self) -> None:
+        self._read_volume()
+        if not self._busy:
+            self._busy = True
+            self._run(self._read)
+
+    def _apply(self, out: dict) -> None:
+        self._busy = False
+        if "error" in out:
+            return
+        if "coverKey" in out:
+            self._cover_key = out.pop("coverKey")
+            self._cover = out.pop("coverData")
+        self._state = out
+        self._read_volume(emit=False)
+        self.changed.emit()
+
+    def _audio_sessions(self, exe: str) -> list:
+        from pycaw.pycaw import AudioUtilities  # imported here: comtypes joins the Qt thread's COM apartment
+        return [s for s in AudioUtilities.GetAllSessions()
+                if s.Process and s.Process.name().lower() == exe.lower()] if exe else []
+
+    def _read_volume(self, emit: bool = True) -> None:
+        try:
+            from pycaw.pycaw import AudioUtilities
+            ep = AudioUtilities.GetSpeakers().EndpointVolume
+            vol = {"volume": float(ep.GetMasterVolumeLevelScalar()), "muted": bool(ep.GetMute())}
+            apps = self._audio_sessions(self._state.get("exe", ""))
+            vol["appVolume"] = float(apps[0].SimpleAudioVolume.GetMasterVolume()) if apps else -1.0
+        except Exception:
+            vol = {"volume": -1.0, "muted": False, "appVolume": -1.0}
+        if vol != self._volume:
+            self._volume = vol
+            if emit:
+                self.changed.emit()
+
+    @Slot()
+    def playPause(self) -> None:
+        self._run(self._command, "try_toggle_play_pause_async")
+
+    @Slot()
+    def next(self) -> None:
+        self._run(self._command, "try_skip_next_async")
+
+    @Slot()
+    def previous(self) -> None:
+        self._run(self._command, "try_skip_previous_async")
+
+    @Slot(float)
+    def seek(self, seconds: float) -> None:
+        self._run(self._command, "try_change_playback_position_async", int(max(0.0, seconds) * 10_000_000))
+
+    @Slot(str)
+    def selectSession(self, app_id: str) -> None:
+        self._selected = app_id
+        self._run(self._read)
+
+    @Slot(float)
+    def setVolume(self, value: float) -> None:
+        try:
+            from pycaw.pycaw import AudioUtilities
+            ep = AudioUtilities.GetSpeakers().EndpointVolume
+            ep.SetMasterVolumeLevelScalar(max(0.0, min(1.0, value)), None)
+            if value > 0 and ep.GetMute():
+                ep.SetMute(0, None)
+        except Exception:
+            pass
+        self._read_volume()
+
+    @Slot()
+    def toggleMute(self) -> None:
+        try:
+            from pycaw.pycaw import AudioUtilities
+            ep = AudioUtilities.GetSpeakers().EndpointVolume
+            ep.SetMute(0 if ep.GetMute() else 1, None)
+        except Exception:
+            pass
+        self._read_volume()
+
+    @Slot(float)
+    def setAppVolume(self, value: float) -> None:
+        try:
+            for s in self._audio_sessions(self._state.get("exe", "")):
+                s.SimpleAudioVolume.SetMasterVolume(max(0.0, min(1.0, value)), None)
+        except Exception:
+            pass
+        self._read_volume()
+
+
 THEME_ROLES = ["background", "card", "highlight", "text", "accent"]
 THEME_PRESETS = {
     "Neutral": ["#1c1c1c", "#242424", "#404040", "#dcdcdc", "#a8a8a8"],
@@ -1066,6 +1301,7 @@ class Bridge(QObject):
         self._settings = AppSettings(self)
         self._theme = Theme(self)
         self._stats = Stats(self)
+        self._media = Media(self)
         self._calendar = Calendar(self._settings, self)
         self._github = GitHub(self._settings, self)
         self._hotkey_error = ""
@@ -1117,6 +1353,7 @@ class Bridge(QObject):
         QGuiApplication.quit()
 
     stats = Property(QObject, lambda self: self._stats, constant=True)
+    media = Property(QObject, lambda self: self._media, constant=True)
     calendar = Property(QObject, lambda self: self._calendar, constant=True)
     github = Property(QObject, lambda self: self._github, constant=True)
     screenRect = Property(QRect, lambda self: self._screen_rect, constant=True)
@@ -1215,6 +1452,27 @@ def migrate_legacy() -> None:
         set_autostart(True)  # re-register under the new name; this also removes the old task
 
 
+def selftest(out: Path) -> int:
+    """Writes JSON: can this build reach Windows' media sessions and the volume controls?"""
+    report: dict = {"version": APP_VERSION, "frozen": bool(FROZEN)}
+
+    async def media():
+        from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+        mgr = await Manager.request_async()
+        return len(list(mgr.get_sessions()))
+    try:
+        report["mediaSessions"] = asyncio.run(media())
+    except Exception as e:
+        report["mediaError"] = repr(e)
+    try:
+        from pycaw.pycaw import AudioUtilities
+        report["volume"] = round(float(AudioUtilities.GetSpeakers().EndpointVolume.GetMasterVolumeLevelScalar()), 2)
+    except Exception as e:
+        report["volumeError"] = repr(e)
+    out.write_text(json.dumps(report), encoding="utf-8")
+    return 0 if "mediaError" not in report and "volumeError" not in report else 1
+
+
 def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setOrganizationName("Dropdeck")  # settings go to HKCU\Software\Dropdeck\Dropdeck
@@ -1222,6 +1480,8 @@ def main() -> int:
     migrate_legacy()
     app.setQuitOnLastWindowClosed(False)
 
+    if sys.argv[1:2] == ["--selftest"] and len(sys.argv) > 2:  # checks the media/volume libraries load; no UI
+        return selftest(Path(sys.argv[2]))
     if sys.argv[1:2] == ["--autostart"]:  # used by the installer / uninstaller
         return 0 if set_autostart(sys.argv[2:3] != ["off"]) else 1
 

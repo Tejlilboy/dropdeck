@@ -28,6 +28,7 @@ $version = [regex]::Match((Get-Content "$src\dropdeck.py" -Raw), 'APP_VERSION = 
 
 $pyiArgs = @("--noconfirm", "--clean", "--windowed", "--name", "Dropdeck", "--icon", "$root\icon.ico",
     "--add-data", "$src\qml;qml", "--collect-submodules", "holidays", "--collect-data", "holidays",
+    "--collect-submodules", "winrt", "--collect-submodules", "pycaw",
     "--distpath", "$root\dist", "--workpath", "$root\work", "--specpath", $root)
 if (Test-Path "$src\fonts") { $pyiArgs += @("--add-data", "$src\fonts;fonts") }
 & $py -m PyInstaller @pyiArgs "$src\dropdeck.py"
@@ -42,7 +43,7 @@ Copy-Item "$repo\LICENSE" "$lic\Dropdeck-LICENSE.txt"
 Copy-Item "$repo\THIRD-PARTY-NOTICES.md" "$lic\THIRD-PARTY-NOTICES.md"
 Copy-Item "$here\licenses\*.txt" $lic
 $site = "$venv\Lib\site-packages"
-foreach ($pkg in "pyside6_essentials", "shiboken6", "psutil", "holidays", "python_dateutil", "tzdata") {
+foreach ($pkg in "pyside6_essentials", "shiboken6", "psutil", "holidays", "python_dateutil", "tzdata", "winrt_runtime", "pycaw", "comtypes") {
     $info = Get-ChildItem $site -Directory -Filter "$pkg-*.dist-info" | Select-Object -First 1
     if (-not $info) { throw "no dist-info for $pkg" }
     Get-ChildItem $info.FullName -Recurse -File | Where-Object Name -match '^(LICEN[CS]E|COPYING|NOTICE)|LicenseRef' |

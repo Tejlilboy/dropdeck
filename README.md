@@ -1,15 +1,15 @@
 # Dropdeck
 
-A deck of pages that drops down from the top edge of your screen. Press a hotkey, see your
-calendar, your PC's vitals and your GitHub work, press Esc. More pages are coming.
+A deck of pages that drops down from the top edge of your screen. Press a hotkey, see a dashboard,
+what's playing, your calendar, your PC's vitals and your GitHub work, press Esc.
 
-![Dropdeck on Windows](windows/docs/calendar.png)
+![Dropdeck on Windows](windows/docs/dashboard.png)
 
 This repo holds two takes on the same idea:
 
 | | What | Status |
 |---|---|---|
-| [**Windows**](windows/) | **Dropdeck** desktop app: Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer | v0.2.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
+| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer | v0.3.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
 | [**Linux (KDE Plasma 6)**](#linux-kde-plasma-6) | The original: a clock sheet plus other desktop customizations for KDE Plasma 6 on Garuda Linux (Mokka theme) | personal setup, installed by hand |
 
 ## Windows
@@ -23,6 +23,7 @@ Features, privacy details and build instructions: [windows/README.md](windows/RE
 
 | | |
 |---|---|
+| ![Media page](windows/docs/media.png) | ![Calendar page](windows/docs/calendar.png) |
 | ![System page](windows/docs/system.png) | ![Settings](windows/docs/settings.png) |
 
 ## Linux (KDE Plasma 6)

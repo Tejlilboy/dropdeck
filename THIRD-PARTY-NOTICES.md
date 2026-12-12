@@ -14,6 +14,9 @@ texts in the app's `licenses` folder.
 | holidays | MIT | https://github.com/vacanza/holidays |
 | python-dateutil | Apache-2.0 / BSD-3-Clause | https://github.com/dateutil/dateutil |
 | tzdata | Apache-2.0 | https://github.com/python/tzdata |
+| PyWinRT (winrt-runtime, Windows.Media.Control, Windows.Storage.Streams, Windows.Foundation) | MIT | https://github.com/pywinrt/pywinrt |
+| pycaw | MIT | https://github.com/AndreMiras/pycaw |
+| comtypes | MIT | https://github.com/enthought/comtypes |
 | PyInstaller bootloader | GPL-2.0 with the bootloader exception (allows any license for the bundled app) | https://pyinstaller.org |
 
 **Qt / PySide6 (LGPL-3.0):** Dropdeck uses the Qt and PySide6 libraries unmodified, as separate
