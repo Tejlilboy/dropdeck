@@ -1,7 +1,8 @@
 """Dropdeck for Windows 11: the Catppuccin Mocha panel that drops from the top screen edge.
 
 Open/close: Win+Alt+C, or click the clock pill at the top-center of the desktop.
-The pill hides while the active window covers it (maximized/fullscreen apps).
+The pill hides while the active window covers it (maximized/fullscreen apps), unless Auto hide
+is off: then it stays, stepping aside only for fullscreen apps.
 From a shell, while it runs:  pythonw dropdeck.py --toggle | --open <tab> | --close | --quit
 (a plain second start does nothing, so a duplicate autostart is harmless)
 """
@@ -29,7 +30,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 FROZEN = getattr(sys, "frozen", False)  # running as the installed Dropdeck.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Dropdeck"
@@ -419,8 +420,8 @@ class AppSettings(QObject):
                           lambda self, v: self._put("showGitHub", bool(v)), notify=changed)
     countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
     version = Property(str, lambda self: APP_VERSION, constant=True)
-    # On: the deck closes when you click elsewhere. Off: it stays until the hotkey (or Esc),
-    # stepping aside while a fullscreen app is in front.
+    # The clock pill. On: it slides away when idle or covered. Off: it stays, stepping aside only
+    # while a fullscreen app is in front.
     autoHide = Property(bool, lambda self: self._bool("autoHide", True),
                         lambda self, v: self._put("autoHide", bool(v)), notify=changed)
     githubAllowed = Property(bool, lambda self: self._bool("githubAllowed", False),
@@ -978,6 +979,7 @@ class GitHub(QObject):
 # ── Desktop pill visibility ──────────────────────────────────────────────────
 # Hidden while the active window covers the top-center, and after PILL_IDLE seconds without the
 # mouse in that zone; moving the mouse there (or closing the sheet) brings it back.
+# With Auto hide off it stays, hidden only while a fullscreen app is in front.
 class Rect(ctypes.Structure):
     _fields_ = [("left", wt.LONG), ("top", wt.LONG), ("right", wt.LONG), ("bottom", wt.LONG)]
 
@@ -1428,7 +1430,10 @@ class Bridge(QObject):
         if abs(pt.x - cx) < PILL_ZONE_HALF_WIDTH and 0 <= pt.y < PILL_ZONE_HEIGHT:
             self._last_activity = now
 
-        hidden = self._covered or now - self._last_activity > PILL_IDLE
+        if self._settings.autoHide:
+            hidden = self._covered or now - self._last_activity > PILL_IDLE
+        else:
+            hidden = self._fullscreen
         if hidden != self._pill_hidden:
             self._pill_hidden = hidden
             self.pillHiddenChanged.emit()

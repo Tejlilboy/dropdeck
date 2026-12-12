@@ -202,8 +202,8 @@ Rectangle {
                     font.pixelSize: 11
                     color: theme.overlay0
                     text: appSettings.autoHide
-                          ? "Closes when you click anywhere else."
-                          : "Stays open until you press " + appSettings.hotkey + " or Esc. Steps aside for fullscreen apps and comes back after."
+                          ? "The clock pill slides away when the mouse is elsewhere or a window covers it."
+                          : "The clock pill stays on screen. It hides only while a fullscreen app is in front."
                 }
 
                 Heading { text: "CUSTOMIZE SIZE" }

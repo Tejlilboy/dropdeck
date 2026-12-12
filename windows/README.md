@@ -2,7 +2,7 @@
 
 A deck of pages that drops down from the top edge of your screen: a dashboard, now playing with
 media controls, a calendar with your own events and reminders, live system stats, and your
-GitHub work. Press a hotkey, take a look, press Esc, or keep it open while you work.
+GitHub work. Press a hotkey, take a look, press Esc.
 
 ![Dashboard](docs/dashboard.png)
 
@@ -25,15 +25,15 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 
 ## Using it
 
-- **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc**
-  closes it too, and so does clicking elsewhere while **Auto hide** is on (the default). With
-  Auto hide off, the deck stays open until you press the hotkey or Esc; it steps aside while a
-  fullscreen or borderless-fullscreen app is in front and comes back when that app leaves.
+- **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc** or
+  clicking elsewhere closes it.
 - **Left/Right**, **Ctrl+Tab** or **1–5** switch pages; it remembers the last one. Each page has
   its own size, and the deck glides between them. Clicks beside the deck go to the apps below.
-- **The pill:** a small clock at the top-center of the desktop. Click it to open the deck. It
-  slides away after 10 s without the mouse nearby and whenever a maximized or fullscreen
-  window covers that spot; move the mouse to the top-center to bring it back.
+- **The pill:** a small clock at the top-center of the desktop. Click it to open the deck. With
+  **Auto hide** on (the default) it slides away after 10 s without the mouse nearby and whenever
+  a maximized or fullscreen window covers that spot; move the mouse to the top-center to bring
+  it back. With Auto hide off it stays on screen, over maximized windows too, and hides only
+  while a fullscreen or borderless-fullscreen app is in front.
 - **Start menu → Dropdeck** also opens it.
 
 ### Pages
@@ -62,7 +62,7 @@ The gear next to the page tabs:
 - 12 or 24-hour clock
 - holiday country (26 countries, or none)
 - GitHub page: show/hide, and revoke access
-- auto hide: close when you click elsewhere, or stay until the hotkey
+- auto hide: whether the clock pill slides away, or stays on screen (except for fullscreen apps)
 - customize size: when on, close settings and drag the deck's left, right or bottom edge (or a
   bottom corner). Each page keeps its own size; **Reset sizes** goes back to the defaults
 - colours: Neutral, Catppuccin, Black and Light presets, or click any colour circle for a colour

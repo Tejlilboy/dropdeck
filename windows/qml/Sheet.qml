@@ -6,8 +6,7 @@ import "mocha.js" as Mocha
 import "units.js" as Units
 
 // Dropdeck grounded on the TOP edge of the primary screen, horizontally centered.
-// Win+Alt+C or the desktop pill toggles it; Esc closes it, and so does clicking elsewhere
-// while Auto hide is on.
+// Win+Alt+C or the desktop pill toggles it; Esc or clicking elsewhere closes it.
 // Each page has its own width; the body glides between them. The window itself stays at the
 // widest size (resizing a native window every frame would stutter); the unused margins are
 // transparent and close the deck when clicked, like any other click outside it.
@@ -143,7 +142,7 @@ Window {
     onWidthChanged: Qt.callLater(updateMask)
     onHeightChanged: Qt.callLater(updateMask)
 
-    function open(tab, activate) {
+    function open(tab) {
         animateWidth = false; // open at the page's width, no glide
         updateMask();
         if (tab >= 0 && tab < tabs.count) tabs.currentIndex = tab;
@@ -157,7 +156,7 @@ Window {
         show();
         tick();
         raise();
-        if (activate !== false) requestActivate(); // coming back after a fullscreen app doesn't steal focus
+        requestActivate();
         sheet.forceActiveFocus();
         reveal.restart();
         Qt.callLater(() => win.animateWidth = true);
@@ -195,7 +194,7 @@ Window {
     onActiveChanged: {
         if (active) {
             wasActive = true;
-        } else if (wasActive && visible && appSettings.autoHide) {
+        } else if (wasActive && visible) {
             close();
         }
     }
@@ -226,7 +225,7 @@ Window {
         // (The input region normally sends those clicks to the apps below anyway.)
         MouseArea {
             anchors.fill: parent
-            onPressed: if (appSettings.autoHide) win.close()
+            onPressed: win.close()
         }
 
         Item {

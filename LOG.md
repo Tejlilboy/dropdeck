@@ -3,6 +3,16 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-12: [Windows] v0.4.1: Auto hide is about the pill, not the deck
+
+- v0.4.0 misread the request: Auto hide was meant for the clock pill. The deck closes on
+  click-away again, whatever the setting (the fullscreen hide/restore of the deck is removed).
+- Auto hide on (default): the pill behaves as before (slides away when idle or covered).
+  Off: the pill stays, also over maximized windows, and hides only while a fullscreen /
+  borderless-fullscreen window other than ours is in front (`fullscreenActive`, same poll).
+- Kept from v0.4.0: the input region (clicks beside the deck reach the apps below), customize
+  size and the colour wheel.
+
 ## 2026-12-12: [Windows] v0.4.0: Auto hide setting, resizable pages, colour wheel
 
 - Auto hide (setting, default on = old behaviour). Off: the deck ignores losing focus and stays

@@ -7,6 +7,7 @@ import "units.js" as Units
 // Click toggles the sheet. It slides away after 10 s without the
 // mouse near it, while the active window covers it, and while the sheet is open
 // (dropdeck.py decides; moving the mouse to the top-center brings it back).
+// With Auto hide off it stays, except while a fullscreen app is in front.
 Window {
     id: pillWin
 
