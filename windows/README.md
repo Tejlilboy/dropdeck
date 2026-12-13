@@ -77,7 +77,8 @@ The gear next to the page tabs:
 - 12 or 24-hour clock
 - holiday country (26 countries, or none)
 - lyrics: on/off, and clear the saved lyrics
-- pages: switch any page on or off (at least one stays on)
+- pages: switch any page on or off (at least one stays on). Pages appear in the order you switch
+  them on; to move a page to the end, switch it off and on again
 - GitHub: revoke access
 - school calendar: paste your Brightspace calendar link, refresh or remove it
 - auto hide: whether the clock pill slides away, or stays on screen (except for fullscreen apps)
@@ -154,8 +155,8 @@ powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1          # remove
 ```
 
 **Command line** (installed: `Dropdeck.exe`; from source: `pythonw dropdeck.py`):
-`--toggle`, `--open <page>` (0 Dashboard, 1 Media, 2 Calendar, 3 System, 4 Notes, 5 GitHub;
-pages you've switched off are skipped), `--close`,
+`--toggle`, `--open <page>` (its position in your page order, from 0; by default 0 Dashboard,
+1 Media, 2 Calendar, 3 System, 4 Notes, 5 GitHub), `--close`,
 `--quit`, `--autostart on|off`, `--selftest <file.json>` (checks the media and volume libraries load).
 
 Other notes:

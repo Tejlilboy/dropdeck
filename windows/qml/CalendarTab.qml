@@ -359,7 +359,7 @@ Item {
                             }
                             MouseArea { // school deadline: tick it off (kept on this PC only)
                                 visible: evRow.school
-                                x: -2; y: 2
+                                x: 1; y: 3
                                 width: 14; height: 14
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: calTab.calendar.school.setDone(evRow.modelData.uid, !evRow.modelData.done)
@@ -380,9 +380,9 @@ Item {
                             }
                             ColumnLayout {
                                 id: evCol
-                                x: 18
+                                x: 22
                                 y: 2
-                                width: parent.width - 18
+                                width: parent.width - 22
                                 spacing: 0
                                 opacity: evRow.modelData.done ? 0.5 : 1
                                 Text {

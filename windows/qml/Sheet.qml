@@ -15,8 +15,8 @@ Window {
 
     required property QtObject bridge
 
-    // Pages in order. Any page can be switched off in Settings (appSettings.hiddenPages);
-    // tabs, keys 1-6 and --open count only the pages that are on.
+    // Every page. Which are on, and their order (the order they were switched on in Settings),
+    // comes from appSettings.shownPages; tabs, keys 1-6 and --open follow that order.
     readonly property var allPages: [
         { key: "dashboard", text: "Dashboard", icon: "layout-dashboard", width: 720 },
         { key: "media", text: "Media", icon: "music", width: 540, height: bridge.lyrics.allowed ? 470 : defaultHeight },
@@ -25,7 +25,7 @@ Window {
         { key: "notes", text: "Notes", icon: "sticky-note", width: 560 },
         { key: "github", text: "GitHub", icon: "git-branch", width: 650 }
     ]
-    readonly property var pages: allPages.filter(p => !appSettings.hiddenPages.includes(p.key))
+    readonly property var pages: appSettings.shownPages.map(k => allPages.find(p => p.key === k)).filter(p => !!p)
     // Stay on the same page when another one is switched on or off.
     property string lastKey: ""
     onPagesChanged: {

@@ -19,13 +19,18 @@ Entries for the Windows port are prefixed **[Windows]**.
   today/upcoming list shows them too, minus the ticked ones.
 - Notes page (before GitHub): `Notes` keeps `notes.json`, newest first; type + Enter or
   **Paste** from the clipboard; click to edit inline (empty deletes); copy and delete buttons.
-- Every page can be switched off in Settings → Pages (`hiddenPages`; the old `showGitHub`
-  setting still migrates). At least one stays on. Tabs, keys 1–6 and `--open` count only the
-  pages that are on; switching a page on or off keeps you on the page you were looking at.
+- Every page can be switched off in Settings → Pages. `pageOrder` keeps the pages that are on in
+  the order they were switched on (a page switched on goes last; the chips show the numbers);
+  the old `showGitHub` setting migrates to the default order minus GitHub. At least one stays on.
+  Tabs, keys 1–6 and `--open` follow that order; switching a page on or off keeps you on the
+  page you were looking at.
   Dashboard cards follow the switches (an odd last card spans both columns).
 - Uninstaller: always deletes `school.json`; asks about events and notes together.
-- Tested offscreen against a local fake feed (22 checks: encryption round trip, UTC/TZID/all-day
-  dates, folding, tick-off, notes, page switches, remove); no QML warnings. Not yet tried against
+- Synced lyrics: the current line sits a third of the way down instead of just below the middle
+  (one earlier line above, room below for lines that wrap).
+- Fix: the tick-off box in the day list was 2 px outside the list and lost its left edge.
+- Tested offscreen against a local fake feed (28 checks: encryption round trip, UTC/TZID/all-day
+  dates, folding, tick-off, notes, page switches and order, migration, remove); no QML warnings. Not yet tried against
   a real Brightspace link.
 
 ## 2026-12-13: [Windows] v0.5.0: Lyrics on the Media page (LRCLIB, opt-in)

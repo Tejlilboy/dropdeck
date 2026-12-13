@@ -184,8 +184,9 @@ Rectangle {
                                 ["system", "System"], ["notes", "Notes"], ["github", "GitHub"]]
                         delegate: Chip {
                             required property var modelData
-                            readonly property bool shown: !appSettings.hiddenPages.includes(modelData[0])
-                            text: (shown ? "\u2713 " : "") + modelData[1]
+                            readonly property int place: appSettings.shownPages.indexOf(modelData[0])
+                            readonly property bool shown: place >= 0
+                            text: (shown ? (place + 1) + "  " : "") + modelData[1]
                             selected: shown
                             onClicked: appSettings.setPageShown(modelData[0], !shown)
                         }
@@ -196,7 +197,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "Click a page to switch it on or off. At least one stays on."
+                    text: "Click a page to switch it on or off. Numbers are the order in the deck: a page you switch on goes last. At least one stays on."
                 }
                 Text {
                     Layout.topMargin: 2

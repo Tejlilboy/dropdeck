@@ -417,25 +417,39 @@ class AppSettings(QObject):
                       lambda self, v: self._put("use24h", bool(v)), notify=changed)
     country = Property(str, lambda self: str(self._s.value("country", "US")),
                        lambda self, v: self._put("country", str(v)), notify=changed)
-    # Pages the user switched off in Settings (keys: dashboard, media, calendar, system, notes,
-    # github). The old showGitHub=false setting counts as "github" switched off.
-    def _hidden(self) -> list[str]:
-        v = self._s.value("hiddenPages", None)
-        if v is None:
-            return [] if self._bool("showGitHub", True) else ["github"]
-        return [x for x in (v if isinstance(v, list) else str(v).split(",")) if x]
+    # Pages that are on, in the order the user switched them on (keys: dashboard, media, calendar,
+    # system, notes, github); a page switched on goes to the end. Older settings (hiddenPages from
+    # early 0.6 builds, showGitHub before that) become the default order minus what was off.
+    def _shown(self) -> list[str]:
+        v = self._s.value("pageOrder", None)
+        if v is not None:
+            keys = [x for x in (v if isinstance(v, list) else str(v).split(",")) if x in PAGE_KEYS]
+            return list(dict.fromkeys(keys)) or PAGE_KEYS[:1]
+        h = self._s.value("hiddenPages", None)
+        if h is not None:
+            hidden = [x for x in (h if isinstance(h, list) else str(h).split(",")) if x]
+        else:
+            hidden = [] if self._bool("showGitHub", True) else ["github"]
+        return [k for k in PAGE_KEYS if k not in hidden] or PAGE_KEYS[:1]
 
-    hiddenPages = Property("QStringList", _hidden, notify=changed)
+    shownPages = Property("QStringList", _shown, notify=changed)
+    hiddenPages = Property("QStringList", lambda self: [k for k in PAGE_KEYS if k not in self._shown()],
+                           notify=changed)
 
     @Slot(str, bool)
     def setPageShown(self, key: str, shown: bool) -> None:
-        hidden = [k for k in self._hidden() if k != key] + ([] if shown else [key])
-        if len(set(hidden)) >= len(PAGE_KEYS):
+        if key not in PAGE_KEYS:
+            return
+        current = self._shown()
+        if shown == (key in current):
+            return  # already as asked; don't move a page that's on to the end
+        order = [k for k in current if k != key] + ([key] if shown else [])
+        if not order:
             return  # keep at least one page
-        self._s.setValue("showGitHub", "github" not in hidden)
-        self._put("hiddenPages", ",".join(hidden))
+        self._s.setValue("showGitHub", "github" in order)
+        self._put("pageOrder", ",".join(order))
 
-    showGitHub = Property(bool, lambda self: "github" not in self._hidden(),
+    showGitHub = Property(bool, lambda self: "github" in self._shown(),
                           lambda self, v: self.setPageShown("github", bool(v)), notify=changed)
     countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
     version = Property(str, lambda self: APP_VERSION, constant=True)

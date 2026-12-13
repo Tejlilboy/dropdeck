@@ -334,7 +334,8 @@ Item {
                             font.pixelSize: 12
                         }
 
-                        ListView { // synced: the current line sits in the middle
+                        ListView { // synced: the current line sits a third of the way down (one
+                                   // earlier line above it, room below for lines that wrap)
                             id: lyricList
                             anchors.fill: parent
                             visible: page.lyricsStatus === "synced"
@@ -342,8 +343,8 @@ Item {
                             interactive: false
                             currentIndex: Math.max(0, page.lyricLine)
                             highlightRangeMode: ListView.StrictlyEnforceRange
-                            preferredHighlightBegin: Math.round(height / 2 - 10)
-                            preferredHighlightEnd: Math.round(height / 2 + 10)
+                            preferredHighlightBegin: Math.max(22, Math.round(height * 0.34 - 10))
+                            preferredHighlightEnd: preferredHighlightBegin + 20
                             highlightMoveDuration: 350
                             highlightFollowsCurrentItem: true
                             spacing: 3
