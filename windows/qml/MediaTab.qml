@@ -14,6 +14,9 @@ Item {
     property int cardRadius: Math.round(Units.gridUnit * 0.75)
     readonly property var s: media.state
     readonly property bool has: s.hasSession === true
+    // Skipping a song drops the browser's media session for a moment: show a placeholder player
+    // (for up to 5 s, see MEDIA_GAP_S) instead of "Nothing playing".
+    readonly property bool switching: !has && s.switching === true
 
     // Position between updates: the app reports position + when, and we count forward while playing.
     property double now: Date.now()
@@ -131,9 +134,47 @@ Item {
             color: theme.base
             border.color: theme.surface0
 
+            // ── Placeholder while the next song loads ──
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                visible: page.switching
+                spacing: 14
+                SequentialAnimation on opacity { // slow pulse, only while shown
+                    running: page.switching && page.visible
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1; to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 0.45; to: 1; duration: 700; easing.type: Easing.InOutSine }
+                }
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    readonly property real side: Math.min(176, parent.height)
+                    Layout.preferredWidth: side; Layout.preferredHeight: side
+                    radius: 10
+                    color: theme.surface0
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 10
+                    Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 12; radius: 6; color: theme.surface0 }
+                    Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 220; Layout.preferredHeight: 18; radius: 9; color: theme.surface0 }
+                    Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 140; Layout.preferredHeight: 13; radius: 6.5; color: theme.surface0 }
+                    Item { Layout.preferredHeight: 10 }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: theme.surface0 }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 14
+                        Rectangle { Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 13; color: theme.surface0 }
+                        Rectangle { Layout.preferredWidth: 44; Layout.preferredHeight: 44; radius: 22; color: theme.surface0 }
+                        Rectangle { Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 13; color: theme.surface0 }
+                    }
+                }
+            }
+
             ColumnLayout {
                 anchors.centerIn: parent
-                visible: !page.has
+                visible: !page.has && !page.switching
                 spacing: 6
                 Icon { Layout.alignment: Qt.AlignHCenter; name: "music"; color: theme.overlay0; width: 28; height: 28 }
                 Text { Layout.alignment: Qt.AlignHCenter; text: "Nothing playing"; color: theme.text; font.bold: true; font.pixelSize: 15 }

@@ -44,7 +44,8 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 2. **Media:** whatever is playing in Windows' media controls: YouTube or YouTube Music in your
    browser, Spotify, and so on. Cover art, title and artist, a progress bar you can click to seek,
    play/pause, previous/next, and volume sliders for the playing app and the whole system (click
-   the speaker to mute). When several apps are playing, pick one at the top. When nothing is
+   the speaker to mute). When several apps are playing, pick one at the top. While the next song
+   loads after a skip, a placeholder of the player shows instead of "Nothing playing". When nothing is
    playing, the play button reopens YouTube Music in the browser you last played music in (so
    you're signed in) and resumes the song it had loaded; **Play liked music** starts your liked
    songs instead, and a non-browser player like Spotify gets an Open button. Browsers won't let a

@@ -32,6 +32,10 @@ Entries for the Windows port are prefixed **[Windows]**.
 - Colours: Catppuccin preset replaced by **Custom**: any colour edit that doesn't match a preset
   saves the six colours to `color/custom`, and Custom brings them back. Colours that matched no
   preset at first start (e.g. the old Catppuccin) become the Custom set.
+- Skipping a song: browsers drop their media session for a moment between songs, which flashed
+  the "Nothing playing" screen. `Media` now reports `switching` for up to 5 s (MEDIA_GAP_S)
+  after a session disappears; the Media page and the Dashboard card show a pulsing placeholder
+  of the player instead, and "Nothing playing" only if nothing comes back.
 - Synced lyrics: the current line sits a third of the way down instead of just below the middle
   (one earlier line above, room below for lines that wrap).
 - Fix: the tick-off box in the day list was 2 px outside the list and lost its left edge.

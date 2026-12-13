@@ -1325,6 +1325,7 @@ def class_name(hwnd: int) -> str:
 # ── Colours: five user-picked roles; every other shade is derived from them ─
 MEDIA_POLL_MS = 1000
 COVER_RECHECK_S = 8.0  # after a track change
+MEDIA_GAP_S = 5.0      # a skip briefly drops the browser's session: show "switching", not "nothing playing"
 # Media apps as Windows names them -> (display name, process whose volume we control)
 MEDIA_APPS = [("chrome", "Chrome", "chrome.exe"), ("msedge", "Edge", "msedge.exe"), ("firefox", "Firefox", "firefox.exe"),
               ("308046b0af4a39cb", "Firefox", "firefox.exe"), ("brave", "Brave", "brave.exe"), ("opera", "Opera", "opera.exe"),
@@ -1366,6 +1367,9 @@ class Media(QObject):
         self._seen_exe = ""            # remembered player, so "Play" can reopen it once it's closed
         self._resume = None            # state while waiting to press play in a newly opened tab
         self._state_at = 0.0           # when _state was last read (monotonic)
+        self._had_at = 0.0             # when a session was last seen (monotonic)
+        self._gap_timer = QTimer(self, singleShot=True)
+        self._gap_timer.timeout.connect(self.changed.emit)  # end of the "switching" grace period
         self._resume_timer = QTimer(self, interval=300)
         self._resume_timer.timeout.connect(self._resume_step)
         self._s = QSettings()
@@ -1376,8 +1380,12 @@ class Media(QObject):
         self._timer.timeout.connect(self._tick)
         self._result.connect(self._apply)
 
+    def _switching(self) -> bool:
+        return not self._state.get("hasSession") and self._had_at > 0 \
+            and time.monotonic() - self._had_at < MEDIA_GAP_S
+
     def _get_state(self) -> dict:
-        return {**self._state, **self._volume, "cover": self._cover}
+        return {**self._state, **self._volume, "cover": self._cover, "switching": self._switching()}
 
     state = Property("QVariantMap", _get_state, notify=changed)
 
@@ -1493,6 +1501,11 @@ class Media(QObject):
             self._cover_key = out.pop("coverKey")
             self._cover = out.pop("coverData")
         self._state = out
+        if out.get("hasSession"):
+            self._had_at = self._state_at
+            self._gap_timer.stop()
+        elif self._switching() and not self._gap_timer.isActive():
+            self._gap_timer.start(int((MEDIA_GAP_S - (self._state_at - self._had_at)) * 1000) + 50)
         self._read_volume(emit=False)
         self.changed.emit()
 

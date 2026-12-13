@@ -173,10 +173,30 @@ Item {
             title: "NOW PLAYING"; iconName: "music"; page: "media"
 
             Text {
-                visible: dash.m.hasSession !== true
+                visible: dash.m.hasSession !== true && dash.m.switching !== true
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Nothing playing"
                 color: theme.overlay0
+            }
+            RowLayout { // placeholder while a skipped-to song loads (see MediaTab)
+                visible: dash.m.hasSession !== true && dash.m.switching === true
+                anchors.fill: parent
+                spacing: 10
+                SequentialAnimation on opacity {
+                    running: dash.m.switching === true && dash.active
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1; to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 0.45; to: 1; duration: 700; easing.type: Easing.InOutSine }
+                }
+                Rectangle { Layout.preferredWidth: 72; Layout.preferredHeight: 72; Layout.alignment: Qt.AlignVCenter; radius: 8; color: theme.surface0 }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 7
+                    Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 160; Layout.preferredHeight: 14; radius: 7; color: theme.surface0 }
+                    Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 100; Layout.preferredHeight: 11; radius: 5.5; color: theme.surface0 }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 5; radius: 2.5; color: theme.surface0 }
+                }
             }
             RowLayout {
                 visible: dash.m.hasSession === true
