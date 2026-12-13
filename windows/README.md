@@ -1,8 +1,9 @@
 # Dropdeck for Windows
 
 A deck of pages that drops down from the top edge of your screen: a dashboard, now playing with
-media controls, a calendar with your own events and reminders, live system stats, and your
-GitHub work. Press a hotkey, take a look, press Esc.
+media controls and lyrics, a calendar with your own events, reminders and school deadlines, live
+system stats, quick notes, and your GitHub work, with the weather beside the clock. Press a
+hotkey, take a look, press Esc.
 
 ![Dashboard](docs/dashboard.png)
 
@@ -42,14 +43,15 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 ### Pages
 
 1. **Dashboard:** a synopsis of everything: now playing with play/pause and skip, today's events
-   (or the next one coming up), CPU/GPU/RAM/VRAM, and repositories that need pushing. Click a card
+   and school deadlines (or the next one coming up), CPU/GPU/RAM/VRAM, and repositories that
+   need pushing. Cards for pages you've switched off are left out. Click a card
    to open its page.
 2. **Media:** whatever is playing in Windows' media controls: YouTube or YouTube Music in your
    browser, Spotify, and so on. Cover art, title and artist, a progress bar you can click to seek,
    play/pause, previous/next, and volume sliders for the playing app and the whole system (click
    the speaker to mute). When several apps are playing, pick one at the top. While the next song
-   loads after a skip, a placeholder of the player shows instead of "Nothing playing". When nothing is
-   playing, the play button reopens YouTube Music in the browser you last played music in (so
+   loads after a skip, a placeholder of the player shows instead of "Nothing playing". When
+   nothing is playing, the play button reopens YouTube Music in the browser you last played music in (so
    you're signed in) and resumes the song it had loaded; **Play liked music** starts your liked
    songs instead, and a non-browser player like Spotify gets an Open button. Browsers won't let a
    new tab start sound by itself, so Dropdeck presses play once in that tab: only if YouTube
@@ -74,6 +76,57 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
   with the buttons beside it. Newest first.
 6. **GitHub:** your recently pushed repositories, latest commits, and which local copies have
   unpushed or uncommitted work, with a one-click Push. See [Privacy](#privacy).
+
+### Setting up the extras
+
+Everything below is optional and off until you set it up. Open **Settings** with the gear next to
+the page tabs.
+
+**School deadlines (Brightspace)**
+1. In Brightspace, open **Calendar**, then **Subscribe** (it may sit under the calendar's
+   settings or "⋯" menu, depending on your school). Choose to include all your courses.
+2. Copy the link it shows (it starts with `webcal://` or `https://`). Treat it like a password.
+3. In Dropdeck: **Settings → School calendar**, paste it, click **Save**. It shows how many
+   deadlines are ahead and when it last synced.
+4. On the Calendar page, days with something due get a dot in the **School** colour. Pick a day
+   to see what's due, with the time and course; tick the box once you've handed it in and the
+   dot goes away (ticks are kept on your PC only). Change the dot colour under **Colours → School**.
+
+Dropdeck re-downloads the calendar every hour while it runs; **Refresh** fetches it right away,
+**Remove** forgets the link and the downloaded deadlines.
+
+**Weather**
+1. **Settings → Weather**: type your city and click **Save**. If it picks the wrong place, add
+   the country or state: `Paris, France`, `Springfield, Illinois`.
+2. Choose **°C** or **°F**.
+3. The temperature, conditions and today's high/low appear to the right of the clock. Click
+   them for the next 12 hours. On narrow pages only the temperature shows (or nothing, if the
+   tabs need the room); widen the page in customize mode to bring it back.
+
+**Lyrics**
+- On the Media page click **Show lyrics** (or **Settings → Lyrics → On**). Lyrics that have
+  timings scroll with the song and the current line is bold; others show as plain text you can
+  scroll. **Clear** deletes the saved lyrics; **Off** stops looking them up.
+
+**Notes, with pictures**
+- **Text:** type in the box at the top and press Enter (Shift+Enter for a new line).
+- **From the clipboard:** copy text, a screenshot (Win+Shift+S), an image from a web page, or
+  image files in File Explorer, then click **Paste** (or press Ctrl+V in the box).
+- **Drag and drop:** drag image files from File Explorer onto the Notes page.
+- Click a text note to edit it (Enter saves, Esc too); click a picture to open it full size.
+  The copy button puts the note (or picture) back on the clipboard.
+
+**Your pages, your order**
+- **Settings → Pages:** click a page to switch it off or on. The number on each one is its place
+  in the deck (keys 1–6 follow it). A page you switch back on goes to the end.
+- To reorder: **Settings → Customize → On**, close settings, then drag a tab sideways in the tab
+  bar and let go. In the same mode you can drag the deck's left, right or bottom edge to resize
+  the page you're on. Turn Customize off when you're done.
+
+**Your colours**
+- Pick a preset (**Neutral**, **Black**, **Light**) or click any colour circle for a colour
+  wheel. Whatever you change is saved as **Custom**, so you can try a preset and click
+  **Custom** to get your own colours back.
 
 ### Settings
 
@@ -137,12 +190,14 @@ The gear next to the page tabs:
 ## Uninstall
 
 **Settings → Apps → Installed apps → Dropdeck → Uninstall.** It removes the app, the startup
-entry and your settings, and asks whether to delete your calendar events too.
+entry, your settings (including the school calendar link and weather city) and the caches, and
+asks whether to delete your calendar events and notes too.
 
 ## Building from source
 
 The app is Python + Qt Quick (PySide6): `dropdeck.py` (Windows integration: hotkey, pill
-visibility, stats, media sessions and volume, events and reminders, GitHub, settings, theme) and
+visibility, stats, media sessions and volume, lyrics, events and reminders, school feed, notes,
+weather, GitHub, settings, theme) and
 `qml/` (the UI; one `*Tab.qml` per page, widths and order in `Sheet.qml`).
 
 **Installer:** needs [uv](https://docs.astral.sh/uv/) and

@@ -1,7 +1,8 @@
 # Dropdeck
 
 A deck of pages that drops down from the top edge of your screen. Press a hotkey, see a dashboard,
-what's playing, your calendar, your PC's vitals and your GitHub work, press Esc.
+what's playing, your calendar and school deadlines, your PC's vitals, your notes, the weather and
+your GitHub work, press Esc.
 
 ![Dropdeck on Windows](windows/docs/dashboard.png)
 
@@ -9,7 +10,7 @@ This repo holds two takes on the same idea:
 
 | | What | Status |
 |---|---|---|
-| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (your own events, Windows reminders and Brightspace school deadlines), System stats, Notes, GitHub; any page can be switched off; settings, colour themes, installer, resizable pages, colour wheel | v0.6.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
+| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls, volume and synced lyrics), Calendar (your own events, Windows reminders and Brightspace school deadlines), System stats, Notes (text and pictures), GitHub; weather beside the clock; pages you can switch off, reorder and resize; colour themes with a colour wheel; installer | v0.6.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
 | [**Linux (KDE Plasma 6)**](#linux-kde-plasma-6) | The original: a clock sheet plus other desktop customizations for KDE Plasma 6 on Garuda Linux (Mokka theme) | personal setup, installed by hand |
 
 ## Windows
@@ -30,8 +31,11 @@ may ask you to confirm (**More info** → **Run anyway**).
 - **A clock pill that stays:** turn Auto hide off and the small clock at the top of the screen
   stays put, stepping aside only for fullscreen apps.
 - **Resize each page** by dragging its edges in customize mode; the deck glides between sizes.
-- **Your colours:** presets or a colour wheel for every colour.
+- **Your colours:** presets or a colour wheel for every colour, and a Custom preset that keeps
+  your own.
 
+How to set up school deadlines, weather, lyrics, notes and page order:
+[windows/README.md → Setting up the extras](windows/README.md#setting-up-the-extras).
 Full feature list, privacy details and build instructions: [windows/README.md](windows/README.md).
 
 | | |
