@@ -1050,7 +1050,8 @@ class Media(QObject):
         self._cover = ""
         self._cover_recheck = 0.0      # re-read the cover until then: browsers send it after the title
         self._seen_exe = ""            # remembered player, so "Play" can reopen it once it's closed
-        self._resume = None            # {"exe", "deadline", "seen"} while waiting to press play in a new tab
+        self._resume = None            # state while waiting to press play in a newly opened tab
+        self._state_at = 0.0           # when _state was last read (monotonic)
         self._resume_timer = QTimer(self, interval=300)
         self._resume_timer.timeout.connect(self._resume_step)
         self._s = QSettings()
@@ -1170,6 +1171,7 @@ class Media(QObject):
         self._busy = False
         if "error" in out:
             return
+        self._state_at = time.monotonic()
         if out.get("exe") and out["exe"] != self._seen_exe:
             self._seen_exe = out["exe"]
             self._remember_player(out["exe"], out.get("source", ""))
@@ -1242,19 +1244,32 @@ class Media(QObject):
         # Browsers only let a new tab make sound after a real key press or click in it, so press
         # play for the user, carefully (see _resume_step).
         exe = os.path.basename(path).lower() if opened else ""
-        self._resume = {"exe": exe, "deadline": time.monotonic() + 20, "seen": 0.0}
+        self._resume = {"exe": exe, "opened": time.monotonic(), "deadline": time.monotonic() + 25, "seen": 0.0, "pressed": 0.0, "presses": 0}
         self._resume_timer.start()
 
     def _resume_step(self) -> None:
-        """Waits for the YouTube Music tab to be the window in front, gives the player a moment to
-        load, then presses Space once (YouTube Music's play/pause key). Does nothing if music is
-        already playing, if another window is in front, or after 20 s."""
+        """Presses Space (YouTube Music's play/pause key) in the new tab until it plays.
+
+        Only ever presses when a media read taken *after* the last relevant moment says nothing
+        is playing, so it can't pause music that started by itself (autoplay) or from an earlier
+        press. Every press needs the browser's YouTube Music window in front. The page needs a
+        few seconds before the restored song can start, so: wait 3 s after the tab is in front,
+        press, re-check 2 s later, at most 3 presses, give up after 25 s."""
         r = self._resume
         now = time.monotonic()
         if r is None or now > r["deadline"]:
             self._resume = None
             self._resume_timer.stop()
             return
+        if not self._busy:                     # keep the playing state fresh while we wait
+            self._busy = True
+            self._run(self._read)
+        playing = self._state.get("hasSession") and self._state.get("playing")
+        if playing and self._state_at > r["opened"]:
+            self._resume = None                # it plays: done (autoplay or our press)
+            self._resume_timer.stop()
+            return
+
         hwnd = user32.GetForegroundWindow()
         buf = ctypes.create_unicode_buffer(512)
         user32.GetWindowTextW(wt.HWND(hwnd), buf, 512)
@@ -1264,23 +1279,28 @@ class Media(QObject):
             proc = psutil.Process(pid.value).name().lower()
         except Exception:
             proc = ""
-        ok = "YouTube Music" in buf.value and (proc == r["exe"] if r["exe"] else proc in BROWSER_EXES)
-        if not ok:
-            r["seen"] = 0.0          # the tab must be in front, continuously, until we press
+        in_front = "YouTube Music" in buf.value and (proc == r["exe"] if r["exe"] else proc in BROWSER_EXES)
+        if not in_front:
+            if not r["presses"]:
+                r["seen"] = 0.0                # before the first press it must stay in front
             return
         if not r["seen"]:
             r["seen"] = now
-            self._run(self._read)    # is something already playing (autoplay allowed)?
             return
-        if now - r["seen"] < 2.5:     # let the player restore the last song
-            return
-        self._resume = None
-        self._resume_timer.stop()
-        if self._state.get("playing"):
+
+        last = r["pressed"] or r["seen"]
+        wait = 2.0 if r["presses"] else 3.0
+        if now - last < wait or self._state_at < last + wait - 0.5:
+            return                             # page still loading, or no read since then yet
+        if r["presses"] >= 3:
+            self._resume = None
+            self._resume_timer.stop()
             return
         VK_SPACE, KEYUP = 0x20, 0x0002
         user32.keybd_event(VK_SPACE, 0, 0, 0)
         user32.keybd_event(VK_SPACE, 0, KEYUP, 0)
+        r["presses"] += 1
+        r["pressed"] = now
 
     @Slot()
     def openLastApp(self) -> None:

@@ -26,10 +26,12 @@ Entries for the Windows port are prefixed **[Windows]**.
   in the browser that last played media (path remembered from the running process, so you're
   signed in; default browser otherwise); "Play liked music" (`watch?list=LM`) and "Open <app>"
   (last non-browser player, e.g. Spotify) beside it. Browsers block sound in a new tab until a
-  real key press or click, so `_resume_step` presses Space once (YouTube Music's play/pause key):
-  only when that browser's window is in front with "YouTube Music" in its title, continuously for
-  2.5 s (page loaded), and not if a fresh media read says something is already playing; gives up
-  after 20 s.
+  real key press or click, so `_resume_step` presses Space (YouTube Music's play/pause key):
+  only with that browser's "YouTube Music" window in front, 3 s after it appears (the restored
+  song loads after the page), and only if a media read taken after that says nothing plays;
+  re-checks 2 s after each press, at most 3 presses, gives up after 25 s. (First version pressed
+  once after 2.5 s with a stale read: it paused autoplaying liked music and was too early for
+  the restored song.)
 - Fix: the cover could stay on the previous song. Browsers update the title before the artwork,
   and the cover was read only once per title change; now it is re-read every poll for 8 s after a
   track change and swapped when it differs.
