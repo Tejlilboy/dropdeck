@@ -1010,6 +1010,7 @@ def class_name(hwnd: int) -> str:
 
 # ── Colours: five user-picked roles; every other shade is derived from them ─
 MEDIA_POLL_MS = 1000
+COVER_RECHECK_S = 8.0  # after a track change
 # Media apps as Windows names them -> (display name, process whose volume we control)
 MEDIA_APPS = [("chrome", "Chrome", "chrome.exe"), ("msedge", "Edge", "msedge.exe"), ("firefox", "Firefox", "firefox.exe"),
               ("308046b0af4a39cb", "Firefox", "firefox.exe"), ("brave", "Brave", "brave.exe"), ("opera", "Opera", "opera.exe"),
@@ -1042,6 +1043,7 @@ class Media(QObject):
         self._selected = ""            # app id the user picked; "" = whatever Windows calls current
         self._cover_key = None
         self._cover = ""
+        self._cover_recheck = 0.0      # re-read the cover until then: browsers send it after the title
         self._busy = False
         self._loop: asyncio.AbstractEventLoop | None = None
         self._mgr = None
@@ -1108,9 +1110,16 @@ class Media(QObject):
                     "rate": info.playback_rate or 1.0,
                 })
                 key = (app_id, out["title"], out["artist"], out["album"])
-                if key != self._cover_key:
-                    out["coverData"] = await self._thumbnail(props)
-                    out["coverKey"] = key
+                now = time.monotonic()
+                if key != self._cover_key or now < self._cover_recheck:
+                    # The new title often arrives before the new artwork, so the first read can
+                    # still be the previous song's cover: keep re-reading for a few seconds.
+                    data = await self._thumbnail(props)
+                    if key != self._cover_key:
+                        self._cover_recheck = now + COVER_RECHECK_S
+                    if key != self._cover_key or data != self._cover:
+                        out["coverData"] = data
+                        out["coverKey"] = key
             self._result.emit(out)
         except Exception as e:  # the API can fail while apps start/stop; try again next tick
             self._result.emit({"error": str(e)})

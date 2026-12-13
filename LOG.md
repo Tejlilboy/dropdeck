@@ -22,6 +22,9 @@ Entries for the Windows port are prefixed **[Windows]**.
   beside the cover (at least 3 lines: previous, current, next, even at the default 405 px).
   The Media page's default height also grows to 470 with lyrics on (custom sizes still win).
 - `--selftest` also reports the TLS backends (lyrics need HTTPS in the frozen build).
+- Fix: the cover could stay on the previous song. Browsers update the title before the artwork,
+  and the cover was read only once per title change; now it is re-read every poll for 8 s after a
+  track change and swapped when it differs.
 
 ## 2026-12-12: [Windows] v0.4.1: Auto hide is about the pill, not the deck
 
