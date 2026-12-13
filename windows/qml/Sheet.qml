@@ -290,13 +290,13 @@ Window {
                         }
                     }
 
-                    Item { // weather sits here, left-aligned, when there's room
+                    Item { // weather sits here, centred in the gap, when there's room
                         id: weatherSlot
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
                         WeatherBadge {
                             id: weatherBadge
-                            x: 4
+                            x: Math.round(Math.max(4, (weatherSlot.width - width) / 2))
                             weather: win.bridge.weather
                             room: weatherSlot.width
                         }

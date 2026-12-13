@@ -179,6 +179,8 @@ Other notes:
   Segoe UI Variable.
 - `DROPDECK_IGNORE_WSL_GH=1` makes the app ignore GitHub CLI inside WSL, to test the GitHub setup
   guide on a machine that already has it.
+- Dropdeck draws with Qt's software renderer (about half the memory of Direct3D for a window
+  this size, and no GPU driver threads). `DROPDECK_GPU=1` switches back to Direct3D.
 - CPU/GPU temperatures aren't shown: Windows doesn't expose them without extra drivers.
 
 ## License
