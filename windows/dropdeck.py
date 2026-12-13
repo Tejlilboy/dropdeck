@@ -1018,7 +1018,7 @@ MEDIA_APPS = [("chrome", "Chrome", "chrome.exe"), ("msedge", "Edge", "msedge.exe
 
 
 BROWSER_EXES = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
-YTM_HOME = "https://music.youtube.com/"
+YTM_HOME = "https://music.youtube.com/"  # restores the last song, paused
 YTM_LIKED = "https://music.youtube.com/watch?list=LM"  # "Liked music", starts at the first song
 
 
@@ -1050,6 +1050,9 @@ class Media(QObject):
         self._cover = ""
         self._cover_recheck = 0.0      # re-read the cover until then: browsers send it after the title
         self._seen_exe = ""            # remembered player, so "Play" can reopen it once it's closed
+        self._resume = None            # {"exe", "deadline", "seen"} while waiting to press play in a new tab
+        self._resume_timer = QTimer(self, interval=300)
+        self._resume_timer.timeout.connect(self._resume_step)
         self._s = QSettings()
         self._busy = False
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -1223,16 +1226,61 @@ class Media(QObject):
     @Slot(bool)
     def openYouTubeMusic(self, liked: bool) -> None:
         """Open YouTube Music in the browser that last played media (you're signed in there),
-        or the default browser. liked=True starts the "Liked music" playlist."""
+        or the default browser, and start playing: liked=False resumes the song YouTube Music
+        restores (paused) on its home page, liked=True starts the "Liked music" playlist."""
         url = YTM_LIKED if liked else YTM_HOME
         path = str(self._s.value("media/browserPath", "") or "")
+        opened = False
         try:
             if path and os.path.exists(path):
                 subprocess.Popen([path, url], creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS)
-                return
+                opened = True
         except OSError:
             pass
-        webbrowser.open(url)
+        if not opened:
+            webbrowser.open(url)
+        # Browsers only let a new tab make sound after a real key press or click in it, so press
+        # play for the user, carefully (see _resume_step).
+        exe = os.path.basename(path).lower() if opened else ""
+        self._resume = {"exe": exe, "deadline": time.monotonic() + 20, "seen": 0.0}
+        self._resume_timer.start()
+
+    def _resume_step(self) -> None:
+        """Waits for the YouTube Music tab to be the window in front, gives the player a moment to
+        load, then presses Space once (YouTube Music's play/pause key). Does nothing if music is
+        already playing, if another window is in front, or after 20 s."""
+        r = self._resume
+        now = time.monotonic()
+        if r is None or now > r["deadline"]:
+            self._resume = None
+            self._resume_timer.stop()
+            return
+        hwnd = user32.GetForegroundWindow()
+        buf = ctypes.create_unicode_buffer(512)
+        user32.GetWindowTextW(wt.HWND(hwnd), buf, 512)
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
+        try:
+            proc = psutil.Process(pid.value).name().lower()
+        except Exception:
+            proc = ""
+        ok = "YouTube Music" in buf.value and (proc == r["exe"] if r["exe"] else proc in BROWSER_EXES)
+        if not ok:
+            r["seen"] = 0.0          # the tab must be in front, continuously, until we press
+            return
+        if not r["seen"]:
+            r["seen"] = now
+            self._run(self._read)    # is something already playing (autoplay allowed)?
+            return
+        if now - r["seen"] < 2.5:     # let the player restore the last song
+            return
+        self._resume = None
+        self._resume_timer.stop()
+        if self._state.get("playing"):
+            return
+        VK_SPACE, KEYUP = 0x20, 0x0002
+        user32.keybd_event(VK_SPACE, 0, 0, 0)
+        user32.keybd_event(VK_SPACE, 0, KEYUP, 0)
 
     @Slot()
     def openLastApp(self) -> None:

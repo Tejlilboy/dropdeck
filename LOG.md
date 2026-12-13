@@ -22,11 +22,14 @@ Entries for the Windows port are prefixed **[Windows]**.
   beside the cover (at least 3 lines: previous, current, next, even at the default 405 px).
   The Media page's default height also grows to 470 with lyrics on (custom sizes still win).
 - `--selftest` also reports the TLS backends (lyrics need HTTPS in the frozen build).
-- Empty Media page: Play opens YouTube Music's "Liked music" (`watch?list=LM`) in the browser
-  that last played media (its path is remembered from the running process, so you're signed in),
-  falling back to the default browser; "YouTube Music home" and "Open <app>" (last non-browser
-  player, e.g. Spotify) next to it. Whether the new tab starts by itself is the browser's
-  autoplay rule (Edge/Chrome allow it on sites you often play media on).
+- Empty Media page: Play reopens YouTube Music (home page, which restores the last song paused)
+  in the browser that last played media (path remembered from the running process, so you're
+  signed in; default browser otherwise); "Play liked music" (`watch?list=LM`) and "Open <app>"
+  (last non-browser player, e.g. Spotify) beside it. Browsers block sound in a new tab until a
+  real key press or click, so `_resume_step` presses Space once (YouTube Music's play/pause key):
+  only when that browser's window is in front with "YouTube Music" in its title, continuously for
+  2.5 s (page loaded), and not if a fresh media read says something is already playing; gives up
+  after 20 s.
 - Fix: the cover could stay on the previous song. Browsers update the title before the artwork,
   and the cover was read only once per title change; now it is re-read every poll for 8 s after a
   track change and swapped when it differs.

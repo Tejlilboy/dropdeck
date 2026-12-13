@@ -45,8 +45,11 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
    browser, Spotify, and so on. Cover art, title and artist, a progress bar you can click to seek,
    play/pause, previous/next, and volume sliders for the playing app and the whole system (click
    the speaker to mute). When several apps are playing, pick one at the top. When nothing is
-   playing, the play button opens your YouTube Music liked songs in the browser you last played
-   music in (so you're already signed in); a non-browser player like Spotify gets an Open button.
+   playing, the play button reopens YouTube Music in the browser you last played music in (so
+   you're signed in) and resumes the song it had loaded; **Play liked music** starts your liked
+   songs instead, and a non-browser player like Spotify gets an Open button. Browsers won't let a
+   new tab start sound by itself, so Dropdeck presses play once in that tab: only if YouTube
+   Music is the window in front, after it has loaded, and not if something is already playing.
    **Lyrics** (optional, off until you turn them on): time-synced lyrics scroll under the title,
    with the current line highlighted, from [LRCLIB](https://lrclib.net). Songs without synced
    timings show plain lyrics you can scroll. See [Privacy](#privacy).

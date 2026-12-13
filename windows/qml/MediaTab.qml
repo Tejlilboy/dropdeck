@@ -156,11 +156,11 @@ Item {
                         size: 44
                         primary: true
                         iconName: "play"
-                        onClicked: page.media.openYouTubeMusic(true)
+                        onClicked: page.media.openYouTubeMusic(false)
                     }
                     ColumnLayout {
                         spacing: 0
-                        Text { text: "Play your liked music"; color: theme.text; font.bold: true }
+                        Text { text: "Resume YouTube Music"; color: theme.text; font.bold: true }
                         Text {
                             text: "YouTube Music" + (page.media.launch.browser ? " in " + page.media.launch.browser : "")
                             color: theme.overlay0
@@ -171,7 +171,7 @@ Item {
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 4
-                    Chip { text: "YouTube Music home"; onClicked: page.media.openYouTubeMusic(false) }
+                    Chip { text: "Play liked music"; onClicked: page.media.openYouTubeMusic(true) }
                     Chip {
                         visible: page.media.launch.app !== ""
                         text: "Open " + page.media.launch.app
