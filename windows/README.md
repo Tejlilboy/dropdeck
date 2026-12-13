@@ -45,6 +45,9 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
    browser, Spotify, and so on. Cover art, title and artist, a progress bar you can click to seek,
    play/pause, previous/next, and volume sliders for the playing app and the whole system (click
    the speaker to mute). When several apps are playing, pick one at the top.
+   **Lyrics** (optional, off until you turn them on): time-synced lyrics scroll under the title,
+   with the current line highlighted, from [LRCLIB](https://lrclib.net). Songs without synced
+   timings show plain lyrics you can scroll. See [Privacy](#privacy).
 3. **Calendar:** month view with week numbers and day-of-year, public holidays for your country,
   and your own events. Click a day to add one: title, time or all-day, description and a Windows
   reminder (5 min to 1 day before). Reminders show as normal Windows notifications; ones missed
@@ -61,6 +64,7 @@ The gear next to the page tabs:
 - hotkey (any of Win/Ctrl/Alt/Shift plus a letter, digit or F1–F12)
 - 12 or 24-hour clock
 - holiday country (26 countries, or none)
+- lyrics: on/off, and clear the saved lyrics
 - GitHub page: show/hide, and revoke access
 - auto hide: whether the clock pill slides away, or stays on screen (except for fullscreen apps)
 - customize size: when on, close settings and drag the deck's left, right or bottom edge (or a
@@ -72,9 +76,16 @@ The gear next to the page tabs:
 ## Privacy
 
 - Everything stays on your PC: events in `%LOCALAPPDATA%\Dropdeck`, settings in
-  `HKCU\Software\Dropdeck`. Nothing is uploaded and there's no telemetry.
+  `HKCU\Software\Dropdeck`. There's no telemetry, and nothing is sent anywhere unless you turn
+  on lyrics or the GitHub page.
 - The Media page reads the same now-playing info Windows shows in its own media controls, only
   while the deck is open on the Dashboard or Media page, and keeps none of it.
+- **Lyrics ask first.** Until you turn them on (the **Show lyrics** button on the Media page, or
+  Settings → Lyrics), nothing is sent. After that, for each new song Dropdeck sends its title,
+  artist, album and length to [lrclib.net](https://lrclib.net), a free, open lyrics database, and
+  nothing else. Results are kept in `%LOCALAPPDATA%\Dropdeck\lyrics.db` so a song is only
+  looked up once: at most 1,000 songs (about 5 MB), and any song you haven't played for 30 days
+  is removed. **Settings → Lyrics → Clear** empties it; **Off** stops all lookups.
 - **The GitHub page asks first.** Until you click **Allow**, Dropdeck doesn't run GitHub CLI,
   doesn't read any existing GitHub sign-in, and doesn't look through your folders. After you
   allow it:

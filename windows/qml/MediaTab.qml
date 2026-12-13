@@ -5,17 +5,24 @@ import "units.js" as Units
 // Media page: whatever Windows' media controls see (YouTube / YouTube Music in a browser,
 // Spotify, ...): cover, title, progress with seeking, play/pause and skips, and volume for the
 // playing app and the whole system. Data: the Media object in dropdeck.py.
+// Lyrics (opt-in, from lrclib.net) fill the gap under the title: the Lyrics object in dropdeck.py.
 Item {
     id: page
 
     required property QtObject media   // bridge.media
+    required property QtObject lyrics  // bridge.lyrics
     property int cardRadius: Math.round(Units.gridUnit * 0.75)
     readonly property var s: media.state
     readonly property bool has: s.hasSession === true
 
     // Position between updates: the app reports position + when, and we count forward while playing.
     property double now: Date.now()
-    Timer { interval: 500; repeat: true; running: page.visible && page.s.playing === true; onTriggered: page.now = Date.now() }
+    Timer {
+        interval: page.lyrics.status === "synced" ? 200 : 500 // lyric lines need a finer clock
+        repeat: true
+        running: page.visible && page.s.playing === true
+        onTriggered: page.now = Date.now()
+    }
     readonly property real duration: s.duration || 0
     readonly property real position: {
         let p = s.position || 0;
@@ -25,6 +32,24 @@ Item {
     // After a seek, show where we asked for until the app reports back.
     property real pendingSeek: -1
     Timer { id: seekHold; interval: 1500; onTriggered: page.pendingSeek = -1 }
+
+    function askLyrics(show) { lyricsAsk.visible = show; }
+    readonly property real shownPosition: pendingSeek >= 0 ? pendingSeek : position
+
+    // ---- Lyrics ----
+    readonly property string lyricsStatus: lyrics.allowed && has ? lyrics.status : "off"
+    readonly property bool lyricsShown: ["synced", "plain", "instrumental", "loading", "error"].includes(lyricsStatus)
+    readonly property int lyricLine: {      // last line that has started (-1 before the first)
+        const lines = lyrics.lines;
+        if (lyricsStatus !== "synced" || !lines.length) return -1;
+        const t = shownPosition + 0.3;      // a touch early reads better
+        let lo = 0, hi = lines.length - 1, found = -1;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (lines[mid].t <= t) { found = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        return found;
+    }
 
     function clock(sec) {
         sec = Math.max(0, Math.floor(sec));
@@ -89,6 +114,51 @@ Item {
                 }
             }
 
+            Rectangle { // asks before anything is sent to lrclib.net
+                id: lyricsAsk
+                z: 2
+                visible: false
+                anchors.fill: parent
+                radius: page.cardRadius
+                color: theme.base
+                border.color: theme.surface1
+                MouseArea { anchors.fill: parent }
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - 40, 420)
+                    spacing: 8
+                    Text { text: "Show lyrics?"; color: theme.text; font.bold: true; font.pixelSize: 15 }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: theme.subtext0
+                        font.pixelSize: 12
+                        text: "Lyrics come from lrclib.net, a free, open lyrics library. To find them, Dropdeck sends "
+                              + "the title, artist, album and length of the song that's playing, and nothing else."
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: theme.subtext0
+                        font.pixelSize: 12
+                        text: "Each song is looked up once and kept on this PC: at most 1,000 songs (about 5 MB), "
+                              + "and anything you haven't played for 30 days is removed. Turn it off or clear it any time in Settings."
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Chip {
+                            text: "Turn on lyrics"
+                            selected: true
+                            onClicked: { appSettings.lyricsAsked = true; page.lyrics.setAllowed(true); lyricsAsk.visible = false; }
+                        }
+                        Chip {
+                            text: "No thanks"
+                            onClicked: { appSettings.lyricsAsked = true; lyricsAsk.visible = false; }
+                        }
+                    }
+                }
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 12
@@ -133,9 +203,15 @@ Item {
                             font.pixelSize: 12
                             font.bold: true
                         }
+                        Item { Layout.fillWidth: true }
+                        Chip {
+                            visible: !page.lyrics.allowed && !appSettings.lyricsAsked
+                            text: "Show lyrics"
+                            onClicked: page.askLyrics(true)
+                        }
                     }
 
-                    Item { Layout.fillHeight: true }
+                    Item { Layout.fillHeight: true; visible: !page.lyricsShown }
                     Text {
                         Layout.fillWidth: true
                         text: page.s.title || "Untitled"
@@ -155,13 +231,99 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
-                        visible: text !== "" && text !== page.s.title
+                        visible: text !== "" && text !== page.s.title && !page.lyricsShown
                         text: page.s.album || ""
                         color: theme.overlay0
                         font.pixelSize: 12
                         elide: Text.ElideRight
                     }
-                    Item { Layout.fillHeight: true }
+                    Item { Layout.fillHeight: true; visible: !page.lyricsShown }
+
+                    // ---- Lyrics ----
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.topMargin: 4
+                        visible: page.lyricsShown
+                        clip: true
+
+                        Text { // loading / instrumental / error
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: page.lyricsStatus !== "synced" && page.lyricsStatus !== "plain"
+                            text: page.lyricsStatus === "loading" ? "Looking up lyrics…"
+                                : page.lyricsStatus === "instrumental" ? "♪  Instrumental"
+                                : "Couldn't reach lrclib.net for lyrics."
+                            color: theme.overlay0
+                            font.pixelSize: 12
+                        }
+
+                        ListView { // synced: the current line stays a third of the way down
+                            id: lyricList
+                            anchors.fill: parent
+                            visible: page.lyricsStatus === "synced"
+                            model: page.lyricsStatus === "synced" ? page.lyrics.lines : []
+                            interactive: false
+                            currentIndex: Math.max(0, page.lyricLine)
+                            highlightRangeMode: ListView.StrictlyEnforceRange
+                            preferredHighlightBegin: Math.round(height / 3)
+                            preferredHighlightEnd: Math.round(height / 3) + 20
+                            highlightMoveDuration: 350
+                            highlightFollowsCurrentItem: true
+                            spacing: 3
+                            delegate: Text {
+                                required property var modelData
+                                required property int index
+                                readonly property bool current: index === page.lyricLine
+                                width: lyricList.width
+                                text: modelData.text !== "" ? modelData.text : "♪"
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 14
+                                font.bold: current
+                                color: current ? theme.text : index < page.lyricLine ? theme.overlay0 : theme.subtext0
+                                opacity: Math.max(0.35, 1 - Math.abs(index - page.lyricLine) * 0.18)
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                            }
+                        }
+
+                        // Soft edges instead of half-cut lines.
+                        Rectangle {
+                            z: 1
+                            visible: page.lyricsStatus === "synced"
+                            anchors { left: parent.left; right: parent.right; top: parent.top }
+                            height: 14
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: theme.base }
+                                GradientStop { position: 1; color: Qt.alpha(theme.base, 0) }
+                            }
+                        }
+                        Rectangle {
+                            z: 1
+                            visible: page.lyricsStatus === "synced" || page.lyricsStatus === "plain"
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                            height: 18
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.alpha(theme.base, 0) }
+                                GradientStop { position: 1; color: theme.base }
+                            }
+                        }
+
+                        Flickable { // plain text, no timings: scroll it yourself
+                            id: plainFlick
+                            anchors.fill: parent
+                            visible: page.lyricsStatus === "plain"
+                            contentHeight: plainText.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            Text {
+                                id: plainText
+                                width: plainFlick.width
+                                text: page.lyricsStatus === "plain" ? page.lyrics.plain : ""
+                                wrapMode: Text.Wrap
+                                color: theme.subtext0
+                                font.pixelSize: 13
+                                lineHeight: 1.15
+                            }
+                        }
+                    }
 
                     // Progress (seekable when the app allows it)
                     ColumnLayout {

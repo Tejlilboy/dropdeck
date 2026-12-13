@@ -9,7 +9,7 @@ This repo holds two takes on the same idea:
 
 | | What | Status |
 |---|---|---|
-| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer, resizable pages, colour wheel | v0.4.1, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
+| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer, resizable pages, colour wheel | v0.5.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
 | [**Linux (KDE Plasma 6)**](#linux-kde-plasma-6) | The original: a clock sheet plus other desktop customizations for KDE Plasma 6 on Garuda Linux (Mokka theme) | personal setup, installed by hand |
 
 ## Windows
@@ -21,7 +21,7 @@ may ask you to confirm (**More info** → **Run anyway**).
 
 - **Five pages:** Dashboard, Media, Calendar, System, GitHub (keys 1–5).
 - **Media controls** for YouTube, YouTube Music, Spotify and anything else in Windows' media
-  controls: cover art, seek, skip, app and system volume.
+  controls: cover art, seek, skip, app and system volume, and optional time-synced lyrics.
 - **A clock pill that stays:** turn Auto hide off and the small clock at the top of the screen
   stays put, stepping aside only for fullscreen apps.
 - **Resize each page** by dragging its edges in customize mode; the deck glides between sizes.

@@ -30,7 +30,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.4.1"
+APP_VERSION = "0.5.0"
 FROZEN = getattr(sys, "frozen", False)  # running as the installed Dropdeck.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Dropdeck"
@@ -424,6 +424,11 @@ class AppSettings(QObject):
     # while a fullscreen app is in front.
     autoHide = Property(bool, lambda self: self._bool("autoHide", True),
                         lambda self, v: self._put("autoHide", bool(v)), notify=changed)
+    # Lyrics: off until allowed (sends the song's title/artist/album/length to lrclib.net).
+    lyricsAllowed = Property(bool, lambda self: self._bool("lyricsAllowed", False),
+                             lambda self, v: self._put("lyricsAllowed", bool(v)), notify=changed)
+    lyricsAsked = Property(bool, lambda self: self._bool("lyricsAsked", False),
+                           lambda self, v: self._put("lyricsAsked", bool(v)), notify=changed)
     githubAllowed = Property(bool, lambda self: self._bool("githubAllowed", False),
                              lambda self, v: self._put("githubAllowed", bool(v)), notify=changed)
 
@@ -1225,6 +1230,288 @@ class Media(QObject):
         self._read_volume()
 
 
+# ── Lyrics: LRCLIB (lrclib.net), opt-in, cached in a small capped SQLite file ──────────────────
+LYRICS_DB = DATA_DIR / "lyrics.db"
+LYRICS_API = "https://lrclib.net/api"
+LYRICS_MAX_SONGS = 1000            # least recently played go first
+LYRICS_MAX_AGE = 30 * 86400        # not played for 30 days: removed
+LYRICS_MISS_AGE = 7 * 86400        # "no lyrics found" is re-checked after a week (LRCLIB grows)
+LYRICS_DELAY_MS = 1200             # skipping through tracks quickly doesn't send a request per track
+
+_LRC_LINE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
+_JUNK = re.compile(r"\s*[\(\[][^\)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|4k|mv|m/v|clip|explicit)\b[^\)\]]*[\)\]]",
+                   re.IGNORECASE)
+_FEAT = re.compile(r"\s*[\(\[]?\s*\b(feat\.?|ft\.?|featuring)\s.*$", re.IGNORECASE)
+
+
+def parse_lrc(text: str) -> list[dict]:
+    """'[01:02.30]line' -> [{"t": 62.3, "text": "line"}], sorted; a line can carry several stamps."""
+    lines = []
+    for raw in text.splitlines():
+        stamps = _LRC_LINE.findall(raw)
+        words = _LRC_LINE.sub("", raw).strip()
+        for m, s in stamps:
+            lines.append({"t": int(m) * 60 + float(s), "text": words})
+    lines.sort(key=lambda x: x["t"])
+    return lines
+
+
+def lyrics_queries(title: str, artist: str) -> list[tuple[str, str]]:
+    """Search candidates, best first. YouTube titles are often 'Artist - Song (Official Video)' on a
+    channel called 'Artist - Topic' or 'ArtistVEVO'."""
+    a = re.sub(r"\s*-\s*Topic$", "", artist.strip())
+    a = re.sub(r"\s*VEVO$", "", a, flags=re.IGNORECASE).strip()
+    t = _JUNK.sub("", title).strip()
+    out = []
+    if " - " in t:
+        left, right = (x.strip() for x in t.split(" - ", 1))
+        out.append((_FEAT.sub("", right).strip(), _FEAT.sub("", left).strip()))
+    out.append((_FEAT.sub("", t).strip(), _FEAT.sub("", a).strip()))
+    seen, uniq = set(), []
+    for q in out:
+        if q[0] and q not in seen:
+            seen.add(q)
+            uniq.append(q)
+    return uniq
+
+
+class Lyrics(QObject):
+    """Lyrics for what the Media page shows. Off until the user allows it: then the track's title,
+    artist, album and length go to lrclib.net, once per song. Results (found or not) are kept in
+    lyrics.db: at most LYRICS_MAX_SONGS songs, nothing unplayed for 30 days."""
+    changed = Signal()
+
+    def __init__(self, settings: "AppSettings", media: "Media", parent=None):
+        super().__init__(parent)
+        self._settings = settings
+        self._media = media
+        self._key = None
+        self._pending = None
+        self._status = "off"     # off | idle | loading | synced | plain | instrumental | none | error
+        self._lines: list = []
+        self._plain = ""
+        self._count = 0
+        self._db = None
+        self._net = None
+        self._reply = None
+        self._delay = QTimer(self, singleShot=True, interval=LYRICS_DELAY_MS)
+        self._delay.timeout.connect(self._lookup)
+        self._prune_timer = QTimer(self, interval=24 * 3600 * 1000)  # runs for days after logon
+        self._prune_timer.timeout.connect(self._prune)
+        media.changed.connect(self._on_media)
+        settings.changed.connect(self._on_settings)
+        if self.allowed:
+            self._open()
+            self._status = "idle"
+
+    # ---- properties ---------------------------------------------------------------------------
+    allowed = Property(bool, lambda self: self._settings.lyricsAllowed, notify=changed)
+    status = Property(str, lambda self: self._status, notify=changed)
+    lines = Property("QVariantList", lambda self: self._lines, notify=changed)
+    plain = Property(str, lambda self: self._plain, notify=changed)
+    cacheCount = Property(int, lambda self: self._count, notify=changed)
+
+    @Slot(bool)
+    def setAllowed(self, on: bool) -> None:
+        self._settings.lyricsAllowed = on   # _on_settings does the rest
+
+    @Slot()
+    def clear(self) -> None:
+        if self._db is None and LYRICS_DB.exists():
+            self._open()
+        if self._db is not None:
+            self._db.execute("DELETE FROM lyrics")
+            self._db.commit()
+            self._db.execute("VACUUM")
+        self._count = 0
+        self._key = None            # look the current song up again (if allowed)
+        self._on_media()
+        self.changed.emit()
+
+    # ---- cache --------------------------------------------------------------------------------
+    def _open(self) -> None:
+        if self._db is not None:
+            return
+        import sqlite3
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(str(LYRICS_DB))
+        self._db.execute("CREATE TABLE IF NOT EXISTS lyrics (key TEXT PRIMARY KEY, played REAL, "
+                         "synced TEXT, plain TEXT, instrumental INTEGER, found INTEGER)")
+        self._prune()
+        self._prune_timer.start()
+
+    def _prune(self) -> None:
+        if self._db is None:
+            return
+        now = time.time()
+        self._db.execute("DELETE FROM lyrics WHERE played < ? OR (found = 0 AND played < ?)",
+                         (now - LYRICS_MAX_AGE, now - LYRICS_MISS_AGE))
+        self._db.execute("DELETE FROM lyrics WHERE key NOT IN "
+                         "(SELECT key FROM lyrics ORDER BY played DESC LIMIT ?)", (LYRICS_MAX_SONGS,))
+        self._db.commit()
+        self._count = self._db.execute("SELECT COUNT(*) FROM lyrics").fetchone()[0]
+
+    def _store(self, key: str, data: dict | None) -> None:
+        if self._db is None:
+            return
+        found = data is not None
+        data = data or {}
+        self._db.execute("INSERT OR REPLACE INTO lyrics VALUES (?, ?, ?, ?, ?, ?)",
+                         (key, time.time(), data.get("syncedLyrics") or "", data.get("plainLyrics") or "",
+                          int(bool(data.get("instrumental"))), int(found)))
+        self._db.commit()
+        self._prune()
+
+    # ---- track changes ------------------------------------------------------------------------
+    def _on_settings(self) -> None:
+        on = self._settings.lyricsAllowed
+        if on and self._status == "off":
+            self._open()
+            self._key = None
+            self._set("idle")
+            self._on_media()
+        elif not on and self._status != "off":
+            self._delay.stop()
+            if self._reply is not None:
+                self._reply.abort()
+            self._key = None
+            self._set("off")
+
+    def _on_media(self) -> None:
+        if not self.allowed:
+            return
+        s = self._media._state
+        if not s.get("hasSession") or not s.get("title"):
+            if self._key is not None:
+                self._key = None
+                self._set("idle")
+            return
+        dur = round(float(s.get("duration") or 0))
+        key = "|".join([s.get("artist", "").lower().strip(), s.get("title", "").lower().strip(), str(dur)])
+        if key == self._key:
+            return
+        self._key = key
+        self._pending = {"title": s.get("title", ""), "artist": s.get("artist", ""),
+                         "album": s.get("album", ""), "duration": dur}
+        row = self._db.execute("SELECT synced, plain, instrumental, found FROM lyrics WHERE key = ?",
+                               (key,)).fetchone() if self._db else None
+        if row is not None:
+            self._db.execute("UPDATE lyrics SET played = ? WHERE key = ?", (time.time(), key))
+            self._db.commit()
+            self._show({"syncedLyrics": row[0], "plainLyrics": row[1], "instrumental": bool(row[2])} if row[3] else None)
+            return
+        if self._reply is not None:
+            self._reply.abort()
+        self._set("loading", [], "")
+        self._delay.start()
+
+    # ---- LRCLIB -------------------------------------------------------------------------------
+    def _get(self, path: str, params: dict, done) -> None:
+        from PySide6.QtCore import QUrlQuery
+        from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
+        if self._net is None:
+            self._net = QNetworkAccessManager(self)
+        url = QUrl(f"{LYRICS_API}/{path}")
+        q = QUrlQuery()
+        for k, v in params.items():
+            q.addQueryItem(k, str(v))
+        url.setQuery(q)
+        req = QNetworkRequest(url)
+        req.setRawHeader(b"User-Agent", f"Dropdeck/{APP_VERSION} (https://github.com/Tejlilboy/dropdeck)".encode())
+        req.setTransferTimeout(10000)
+        reply = self._net.get(req)
+        self._reply = reply
+
+        def finished():
+            if self._reply is reply:
+                self._reply = None
+            reply.deleteLater()
+            if reply.error() == QNetworkReply.NetworkError.OperationCanceledError:
+                return
+            code = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
+            try:
+                body = json.loads(bytes(reply.readAll()).decode("utf-8")) if code == 200 else None
+            except ValueError:
+                body = None
+            done(code, body)
+        reply.finished.connect(finished)
+
+    def _lookup(self) -> None:
+        if not self.allowed or self._pending is None:
+            return
+        key, p = self._key, self._pending
+        queries = lyrics_queries(p["title"], p["artist"])
+
+        def finish(data):
+            if key != self._key:
+                return          # the song changed meanwhile
+            self._store(key, data)
+            self._show(data)
+
+        def search(i: int):
+            if i >= len(queries):
+                return finish(None)
+            track, artist = queries[i]
+            params = {"track_name": track}
+            if artist:
+                params["artist_name"] = artist
+
+            def got(code, body):
+                if key != self._key:
+                    return
+                if code is None or (code != 200 and code != 404):
+                    return self._set("error")
+                best = None
+                for r in body or []:
+                    gap = abs((r.get("duration") or 0) - p["duration"]) if p["duration"] else 0
+                    if p["duration"] and gap > 4:
+                        continue
+                    score = (bool(r.get("syncedLyrics")), bool(r.get("plainLyrics")) or bool(r.get("instrumental")), -gap)
+                    if best is None or score > best[0]:
+                        best = (score, r)
+                if best is not None:
+                    finish(best[1])
+                else:
+                    search(i + 1)
+            self._get("search", params, got)
+
+        # Exact match first (needs all four fields), then searches.
+        if p["album"] and p["duration"] and p["artist"]:
+            def exact(code, body):
+                if key != self._key:
+                    return
+                if code == 200 and body:
+                    finish(body)
+                elif code is None or code not in (200, 404):
+                    self._set("error")
+                else:
+                    search(0)
+            self._get("get", {"track_name": p["title"], "artist_name": p["artist"],
+                              "album_name": p["album"], "duration": p["duration"]}, exact)
+        else:
+            search(0)
+
+    def _show(self, data: dict | None) -> None:
+        if data is None:
+            return self._set("none", [], "")
+        synced = parse_lrc(data.get("syncedLyrics") or "")
+        if synced:
+            return self._set("synced", synced, data.get("plainLyrics") or "")
+        if data.get("plainLyrics"):
+            return self._set("plain", [], data["plainLyrics"].strip())
+        self._set("instrumental" if data.get("instrumental") else "none", [], "")
+
+    def _set(self, status: str, lines: list | None = None, plain: str | None = None) -> None:
+        self._status = status
+        if lines is not None:
+            self._lines = lines
+        if plain is not None:
+            self._plain = plain
+        if status in ("off", "idle"):
+            self._lines, self._plain = [], ""
+        self.changed.emit()
+
+
 THEME_ROLES = ["background", "card", "highlight", "text", "accent"]
 THEME_PRESETS = {
     "Neutral": ["#1c1c1c", "#242424", "#404040", "#dcdcdc", "#a8a8a8"],
@@ -1309,6 +1596,7 @@ class Bridge(QObject):
         self._theme = Theme(self)
         self._stats = Stats(self)
         self._media = Media(self)
+        self._lyrics = Lyrics(self._settings, self._media, self)
         self._calendar = Calendar(self._settings, self)
         self._github = GitHub(self._settings, self)
         self._hotkey_error = ""
@@ -1362,6 +1650,7 @@ class Bridge(QObject):
 
     stats = Property(QObject, lambda self: self._stats, constant=True)
     media = Property(QObject, lambda self: self._media, constant=True)
+    lyrics = Property(QObject, lambda self: self._lyrics, constant=True)
     calendar = Property(QObject, lambda self: self._calendar, constant=True)
     github = Property(QObject, lambda self: self._github, constant=True)
     screenRect = Property(QRect, lambda self: self._screen_rect, constant=True)
@@ -1497,6 +1786,11 @@ def selftest(out: Path) -> int:
         report["volume"] = round(float(AudioUtilities.GetSpeakers().EndpointVolume.GetMasterVolumeLevelScalar()), 2)
     except Exception as e:
         report["volumeError"] = repr(e)
+    try:
+        from PySide6.QtNetwork import QSslSocket
+        report["tls"] = QSslSocket.availableBackends()  # lyrics need HTTPS
+    except Exception as e:
+        report["tlsError"] = repr(e)
     out.write_text(json.dumps(report), encoding="utf-8")
     return 0 if "mediaError" not in report and "volumeError" not in report else 1
 

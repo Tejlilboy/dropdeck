@@ -3,6 +3,24 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-13: [Windows] v0.5.0: Lyrics on the Media page (LRCLIB, opt-in)
+
+- `Lyrics` (dropdeck.py) watches the Media state; when the track changes (after 1.2 s, so skipping
+  through tracks doesn't fire a request each) it asks lrclib.net: `/api/get` with title, artist,
+  album and duration when all four are known, else `/api/search` with cleaned-up candidates
+  ("Artist - Song (Official Video)" on an "…VEVO" / "… - Topic" channel becomes Song + Artist),
+  picking the closest duration (within 4 s) and preferring synced lyrics. QtNetwork, no new
+  dependency; User-Agent names the app and repo, as LRCLIB asks.
+- Opt-in like GitHub: `lyricsAllowed` (default off) + `lyricsAsked`; a **Show lyrics** chip opens
+  a consent card that says exactly what is sent. Settings: On/Off and Clear (N songs).
+- Cache: `%LOCALAPPDATA%\Dropdeck\lyrics.db` (SQLite, so a play only updates one row). Max 1,000
+  songs, least recently played go first; unplayed for 30 days removed; "not found" re-checked
+  after 7 days. Pruned on open, after each new song and once a day while running.
+- UI: synced lines in a ListView (current line a third of the way down, bold; the rest fade),
+  position clock 200 ms while synced; plain lyrics scroll; faded edges. With lyrics on, the
+  Media page's default height is 470 (custom sizes still win).
+- `--selftest` also reports the TLS backends (lyrics need HTTPS in the frozen build).
+
 ## 2026-12-12: [Windows] v0.4.1: Auto hide is about the pill, not the deck
 
 - v0.4.0 misread the request: Auto hide was meant for the clock pill. The deck closes on

@@ -18,7 +18,7 @@ Window {
     // Pages in order. GitHub is last, so hiding it leaves the other indices alone.
     readonly property var allPages: [
         { key: "dashboard", text: "Dashboard", icon: "layout-dashboard", width: 720 },
-        { key: "media", text: "Media", icon: "music", width: 540 },
+        { key: "media", text: "Media", icon: "music", width: 540, height: bridge.lyrics.allowed ? 470 : defaultHeight },
         { key: "calendar", text: "Calendar", icon: "calendar", width: 610 },
         { key: "system", text: "System", icon: "gauge", width: 590 },
         { key: "github", text: "GitHub", icon: "git-branch", width: 650 }
@@ -45,7 +45,7 @@ Window {
     function sizeOf(p) {
         const s = sizes[p.key];
         return { w: clamp(s ? s.w : p.width, minBodyWidth, limitWidth),
-                 h: clamp(s ? s.h : defaultHeight, minBodyHeight, limitHeight) };
+                 h: clamp(s ? s.h : (p.height || defaultHeight), minBodyHeight, limitHeight) };
     }
     property var liveSize: null // while an edge is being dragged
     property bool resizing: false
@@ -313,7 +313,9 @@ Window {
                             onOpenPage: key => win.openPage(key)
                         }
                         MediaTab {
+                            id: mediaTab
                             media: win.bridge.media
+                            lyrics: win.bridge.lyrics
                             cardRadius: win.cardRadius
                         }
                         CalendarTab {

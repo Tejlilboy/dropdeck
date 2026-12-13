@@ -86,6 +86,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
+  DeleteFile(DataDir() + '\lyrics.db'); // the lyrics cache is never worth keeping
   if FileExists(DataDir() + '\events.json') and not UninstallSilent() then
   begin
     if MsgBox('Also delete your Dropdeck calendar events?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

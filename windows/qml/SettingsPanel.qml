@@ -190,6 +190,25 @@ Rectangle {
                     }
                 }
 
+                Heading { text: "LYRICS" }
+                RowLayout {
+                    spacing: 4
+                    Chip { text: "On"; selected: panel.bridge.lyrics.allowed; onClicked: { appSettings.lyricsAsked = true; panel.bridge.lyrics.setAllowed(true); } }
+                    Chip { text: "Off"; selected: !panel.bridge.lyrics.allowed; onClicked: panel.bridge.lyrics.setAllowed(false) }
+                    Chip {
+                        visible: panel.bridge.lyrics.cacheCount > 0
+                        text: "Clear (" + panel.bridge.lyrics.cacheCount + (panel.bridge.lyrics.cacheCount === 1 ? " song)" : " songs)")
+                        onClicked: panel.bridge.lyrics.clear()
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: theme.overlay0
+                    text: "From lrclib.net: sends the playing song's title, artist, album and length. Keeps up to 1,000 songs; unplayed ones go after 30 days."
+                }
+
                 Heading { text: "AUTO HIDE" }
                 RowLayout {
                     spacing: 4
