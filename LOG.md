@@ -16,9 +16,11 @@ Entries for the Windows port are prefixed **[Windows]**.
 - Cache: `%LOCALAPPDATA%\Dropdeck\lyrics.db` (SQLite, so a play only updates one row). Max 1,000
   songs, least recently played go first; unplayed for 30 days removed; "not found" re-checked
   after 7 days. Pruned on open, after each new song and once a day while running.
-- UI: synced lines in a ListView (current line a third of the way down, bold; the rest fade),
-  position clock 200 ms while synced; plain lyrics scroll; faded edges. With lyrics on, the
-  Media page's default height is 470 (custom sizes still win).
+- UI: synced lines in a ListView (current line centred and bold, the rest fade), position clock
+  200 ms while synced; plain lyrics scroll; faded edges. With lyrics on, play/skip and the
+  progress bar move to one compact row under the cover and title, so the lyrics get the height
+  beside the cover (at least 3 lines: previous, current, next, even at the default 405 px).
+  The Media page's default height also grows to 470 with lyrics on (custom sizes still win).
 - `--selftest` also reports the TLS backends (lyrics need HTTPS in the frozen build).
 
 ## 2026-12-12: [Windows] v0.4.1: Auto hide is about the pill, not the deck

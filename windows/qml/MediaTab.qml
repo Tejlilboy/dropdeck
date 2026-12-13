@@ -85,6 +85,40 @@ Item {
         }
     }
 
+    // Progress bar with times (seekable when the app allows it).
+    component Progress: ColumnLayout {
+        spacing: 0
+        Bar {
+            Layout.fillWidth: true
+            interactive: page.s.canSeek === true
+            value: page.duration > 0 ? page.shownPosition / page.duration : 0
+            onReleased: v => {
+                page.pendingSeek = v * page.duration;
+                seekHold.restart();
+                page.media.seek(page.pendingSeek);
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: page.clock(page.shownPosition); color: theme.overlay0; font.pixelSize: 11 }
+            Item { Layout.fillWidth: true }
+            Text { text: page.clock(page.duration); color: theme.overlay0; font.pixelSize: 11 }
+        }
+    }
+    component Controls: RowLayout {
+        property bool compact: false
+        spacing: compact ? 4 : 10
+        RoundButton { size: compact ? 30 : 34; iconName: "skip-back"; enabled: page.s.canPrev === true; onClicked: page.media.previous() }
+        RoundButton {
+            size: compact ? 36 : 44
+            primary: true
+            iconName: page.s.playing ? "pause" : "play"
+            enabled: page.s.canPlayPause !== false
+            onClicked: page.media.playPause()
+        }
+        RoundButton { size: compact ? 30 : 34; iconName: "skip-forward"; enabled: page.s.canNext === true; onClicked: page.media.next() }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: Units.largeSpacing
@@ -159,17 +193,26 @@ Item {
                 }
             }
 
-            RowLayout {
+            // With lyrics on, the controls move to one row across the bottom so the lyrics get the
+            // whole height beside the cover.
+            ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 12
-                spacing: 14
+                spacing: 8
                 visible: page.has
+
+            RowLayout {
+                id: topRow
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 14
 
                 CoverImage {
                     id: cover
+                    readonly property real room: Math.min(176, topRow.height)
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: aspect > 1.3 ? 200 : Math.min(176, parent.height)
-                    Layout.preferredHeight: aspect > 1.3 ? Math.round(200 / aspect) : Layout.preferredWidth
+                    Layout.preferredWidth: aspect > 1.3 ? Math.min(200, room * aspect) : room
+                    Layout.preferredHeight: aspect > 1.3 ? Math.round(Layout.preferredWidth / aspect) : Layout.preferredWidth
                     source: page.s.cover || ""
                     backdrop: theme.base
                 }
@@ -241,9 +284,11 @@ Item {
 
                     // ---- Lyrics ----
                     Item {
+                        id: lyricsBox
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.topMargin: 4
+                        Layout.minimumHeight: 66 // previous, current and next line
+                        Layout.topMargin: 2
                         visible: page.lyricsShown
                         clip: true
 
@@ -257,7 +302,7 @@ Item {
                             font.pixelSize: 12
                         }
 
-                        ListView { // synced: the current line stays a third of the way down
+                        ListView { // synced: the current line sits in the middle
                             id: lyricList
                             anchors.fill: parent
                             visible: page.lyricsStatus === "synced"
@@ -265,8 +310,8 @@ Item {
                             interactive: false
                             currentIndex: Math.max(0, page.lyricLine)
                             highlightRangeMode: ListView.StrictlyEnforceRange
-                            preferredHighlightBegin: Math.round(height / 3)
-                            preferredHighlightEnd: Math.round(height / 3) + 20
+                            preferredHighlightBegin: Math.round(height / 2 - 10)
+                            preferredHighlightEnd: Math.round(height / 2 + 10)
                             highlightMoveDuration: 350
                             highlightFollowsCurrentItem: true
                             spacing: 3
@@ -290,7 +335,7 @@ Item {
                             z: 1
                             visible: page.lyricsStatus === "synced"
                             anchors { left: parent.left; right: parent.right; top: parent.top }
-                            height: 14
+                            height: Math.min(14, lyricsBox.height * 0.12)
                             gradient: Gradient {
                                 GradientStop { position: 0; color: theme.base }
                                 GradientStop { position: 1; color: Qt.alpha(theme.base, 0) }
@@ -300,7 +345,7 @@ Item {
                             z: 1
                             visible: page.lyricsStatus === "synced" || page.lyricsStatus === "plain"
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                            height: 18
+                            height: Math.min(18, lyricsBox.height * 0.14)
                             gradient: Gradient {
                                 GradientStop { position: 0; color: Qt.alpha(theme.base, 0) }
                                 GradientStop { position: 1; color: theme.base }
@@ -325,43 +370,18 @@ Item {
                         }
                     }
 
-                    // Progress (seekable when the app allows it)
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: page.duration > 0
-                        spacing: 0
-                        Bar {
-                            Layout.fillWidth: true
-                            interactive: page.s.canSeek === true
-                            value: page.duration > 0 ? (page.pendingSeek >= 0 ? page.pendingSeek : page.position) / page.duration : 0
-                            onReleased: v => {
-                                page.pendingSeek = v * page.duration;
-                                seekHold.restart();
-                                page.media.seek(page.pendingSeek);
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text { text: page.clock(page.pendingSeek >= 0 ? page.pendingSeek : page.position); color: theme.overlay0; font.pixelSize: 11 }
-                            Item { Layout.fillWidth: true }
-                            Text { text: page.clock(page.duration); color: theme.overlay0; font.pixelSize: 11 }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 10
-                        RoundButton { iconName: "skip-back"; enabled: page.s.canPrev === true; onClicked: page.media.previous() }
-                        RoundButton {
-                            size: 44
-                            primary: true
-                            iconName: page.s.playing ? "pause" : "play"
-                            enabled: page.s.canPlayPause !== false
-                            onClicked: page.media.playPause()
-                        }
-                        RoundButton { iconName: "skip-forward"; enabled: page.s.canNext === true; onClicked: page.media.next() }
-                    }
+                    Progress { Layout.fillWidth: true; visible: !page.lyricsShown && page.duration > 0 }
+                    Controls { Layout.alignment: Qt.AlignHCenter; visible: !page.lyricsShown }
                 }
+            }
+
+            RowLayout { // lyrics on: controls and progress share one row under everything
+                Layout.fillWidth: true
+                visible: page.lyricsShown
+                spacing: 12
+                Controls { compact: true }
+                Progress { Layout.fillWidth: true; visible: page.duration > 0 }
+            }
             }
         }
 
