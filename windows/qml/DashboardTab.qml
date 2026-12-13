@@ -233,8 +233,11 @@ Item {
             title: "TODAY · " + Qt.formatDate(dash.day, "ddd, MMM d").toUpperCase(); iconName: "calendar"; page: "calendar"
 
             ColumnLayout {
+                id: todayCol
                 anchors.fill: parent
                 spacing: 5
+                // "Due 11:59 PM" needs more room than "6:30 PM"; all rows share one column width
+                readonly property int timeWidth: dash.today.slice(0, 3).some(e => e.kind === "school") ? 90 : 66
                 Repeater {
                     model: dash.today.slice(0, 3)
                     delegate: RowLayout {
@@ -250,7 +253,7 @@ Item {
                                 : modelData.kind === "school" ? (modelData.time ? "Due " + dash.showTime(modelData.time) : "Due")
                                 : modelData.allDay ? "All day" : dash.showTime(modelData.start)
                             color: theme.subtext0; font.pixelSize: 12
-                            Layout.preferredWidth: 66
+                            Layout.preferredWidth: todayCol.timeWidth
                         }
                         Text { Layout.fillWidth: true; text: modelData.title; color: theme.text; elide: Text.ElideRight }
                     }

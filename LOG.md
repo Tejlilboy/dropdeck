@@ -3,6 +3,14 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-13: [Windows] README screenshots for 0.6; Dashboard deadline column
+
+- New screenshots in `windows/docs` (dashboard, media with lyrics, calendar with deadlines, notes,
+  weather popup, system, settings, tab dragging, settings for school/weather), rendered offscreen
+  from sample data only: made-up song and lyrics, sample deadlines/notes/city, fake stats.
+- Fix: on the Dashboard's Today card, "Due 11:59 PM" ran into the deadline's title; the time
+  column widens to 90 px when a deadline is listed. (In the next build; v0.6.0 has the old one.)
+
 ## 2026-12-13: [Windows] v0.6.0: School deadlines, Notes page, page switches
 
 - School deadlines from Brightspace. The official API needs an app registered by the school's

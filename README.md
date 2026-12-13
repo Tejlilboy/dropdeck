@@ -40,8 +40,11 @@ Full feature list, privacy details and build instructions: [windows/README.md](w
 
 | | |
 |---|---|
-| ![Media page](windows/docs/media.png) | ![Calendar page](windows/docs/calendar.png) |
+| ![Media page with synced lyrics](windows/docs/media.png) | ![Calendar with school deadlines](windows/docs/calendar.png) |
+| ![Notes page with a picture](windows/docs/notes.png) | ![Weather beside the clock, next hours](windows/docs/weather.png) |
 | ![System page](windows/docs/system.png) | ![Settings with the colour wheel](windows/docs/settings.png) |
+
+*Screenshots use sample data.*
 
 ## Linux (KDE Plasma 6)
 

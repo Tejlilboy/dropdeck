@@ -9,9 +9,12 @@ hotkey, take a look, press Esc.
 
 | | |
 |---|---|
-| ![Media page](docs/media.png) | ![Calendar page](docs/calendar.png) |
+| ![Media page with synced lyrics](docs/media.png) | ![Calendar with school deadlines](docs/calendar.png) |
+| ![Notes page with a picture](docs/notes.png) | ![Weather beside the clock, next hours](docs/weather.png) |
 | ![System page](docs/system.png) | ![Settings with the colour wheel](docs/settings.png) |
-| ![Resizing a page in customize mode](docs/customize.png) | |
+| ![Dragging a tab to reorder pages in customize mode](docs/customize.png) | ![Settings: school calendar and weather](docs/settings-extras.png) |
+
+*Screenshots use sample data.*
 
 ## Install
 
@@ -81,6 +84,8 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 
 Everything below is optional and off until you set it up. Open **Settings** with the gear next to
 the page tabs.
+
+![Settings: school calendar and weather](docs/settings-extras.png)
 
 **School deadlines (Brightspace)**
 1. In Brightspace, open **Calendar**, then **Subscribe** (it may sit under the calendar's
