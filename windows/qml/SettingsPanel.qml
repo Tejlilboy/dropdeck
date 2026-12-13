@@ -59,6 +59,11 @@ Rectangle {
         background: "Background", card: "Cards", highlight: "Highlight", text: "Text", accent: "Accent",
         school: "School"
     })
+    function saveCity() {
+        if (cityField.text.trim() === "") return;
+        bridge.weather.setCity(cityField.text);
+        cityField.text = "";
+    }
     function saveFeed() {
         if (feedField.text.trim() === "") return;
         if (bridge.school.setFeed(feedField.text)) feedField.text = "";
@@ -268,6 +273,49 @@ Rectangle {
                     font.pixelSize: 11
                     color: theme.overlay0
                     text: "Brightspace \u2192 Calendar \u2192 Subscribe, then copy the link. It's stored encrypted on this PC and checked hourly. Deadlines show as dots in the calendar."
+                }
+
+                Heading { text: "WEATHER" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Field {
+                        id: cityField
+                        Layout.fillWidth: true
+                        placeholder: panel.bridge.weather.configured ? panel.bridge.weather.place : "Your city (e.g. Toronto)"
+                        onAccepted: panel.saveCity()
+                    }
+                    Chip {
+                        text: "Save"
+                        selected: cityField.text.trim() !== ""
+                        onClicked: panel.saveCity()
+                    }
+                }
+                RowLayout {
+                    spacing: 4
+                    Chip { text: "\u00b0C"; selected: panel.bridge.weather.unit === "C"; onClicked: panel.bridge.weather.setUnit("C") }
+                    Chip { text: "\u00b0F"; selected: panel.bridge.weather.unit === "F"; onClicked: panel.bridge.weather.setUnit("F") }
+                    Chip {
+                        visible: panel.bridge.weather.configured
+                        text: "Remove"
+                        onClicked: panel.bridge.weather.remove()
+                    }
+                    Text {
+                        Layout.leftMargin: 4
+                        visible: panel.bridge.weather.busy || panel.bridge.weather.error !== ""
+                        text: panel.bridge.weather.busy ? "Looking up\u2026" : panel.bridge.weather.error
+                        color: panel.bridge.weather.error !== "" ? theme.text : theme.subtext0
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                        Layout.maximumWidth: 200
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: theme.overlay0
+                    text: "Shows beside the clock; click it for the next hours. From open-meteo.com: sends only your city's rough location, at launch and when the deck opens (at most every 30 minutes)."
                 }
 
                 Heading { text: "LYRICS" }

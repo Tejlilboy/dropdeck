@@ -34,6 +34,9 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
   a maximized or fullscreen window covers that spot; move the mouse to the top-center to bring
   it back. With Auto hide off it stays on screen, over maximized windows too, and hides only
   while a fullscreen or borderless-fullscreen app is in front.
+- **Weather** (optional): set your city in Settings and the deck shows the temperature, the
+  conditions and today's high/low to the right of the clock, on every page with room for it
+  (just the temperature on narrower pages). Click it for the next 12 hours.
 - **Start menu → Dropdeck** also opens it.
 
 ### Pages
@@ -83,6 +86,7 @@ The gear next to the page tabs:
 - pages: switch any page on or off (at least one stays on); one you switch on goes last
 - GitHub: revoke access
 - school calendar: paste your Brightspace calendar link, refresh or remove it
+- weather: your city, °C or °F, or remove it
 - auto hide: whether the clock pill slides away, or stays on screen (except for fullscreen apps)
 - customize: when on, close settings and drag the deck's left, right or bottom edge (or a
   bottom corner) to resize it, or drag a tab sideways to change the page order. Each page keeps
@@ -96,7 +100,7 @@ The gear next to the page tabs:
 
 - Everything stays on your PC: events in `%LOCALAPPDATA%\Dropdeck`, settings in
   `HKCU\Software\Dropdeck`. There's no telemetry, and nothing is sent anywhere unless you turn
-  on lyrics, the GitHub page or the school calendar.
+  on lyrics, the GitHub page, the school calendar or weather.
 - The Media page reads the same now-playing info Windows shows in its own media controls, only
   while the deck is open on the Dashboard or Media page, and keeps none of it.
 - **School calendar:** nothing is fetched until you paste a link. In Brightspace open
@@ -105,6 +109,11 @@ The gear next to the page tabs:
   account (DPAPI) and only ever sends it to your school's Brightspace, once an hour while
   Dropdeck runs, to download the calendar. Deadlines are kept in
   `%LOCALAPPDATA%\Dropdeck\school.json`; **Remove** deletes the link and that file.
+- **Weather:** nothing is fetched until you type a city in Settings. Dropdeck then looks it up
+  once with [Open-Meteo](https://open-meteo.com)'s free geocoding and from then on sends only its
+  coordinates, rounded to about 1 km, to Open-Meteo's forecast service: at launch, and when you
+  open the deck if the last update is over 30 minutes old. The last forecast is kept in
+  `%LOCALAPPDATA%\Dropdeck\weather.json`; **Remove** deletes it and the city.
 - Notes are kept in `%LOCALAPPDATA%\Dropdeck\notes.json` (pictures in the `notes` folder next to
   it; very large ones are scaled down to 2560 px) and never leave your PC.
 - **Lyrics ask first.** Until you turn them on (the **Show lyrics** button on the Media page, or

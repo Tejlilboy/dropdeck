@@ -180,6 +180,7 @@ Window {
         minuteTimer.stop();
         hiding = true;
         settingsPanel.close();
+        weatherBadge.close();
         sheet.visible = false;
         hideLater.restart(); // a few frames, so the empty one is on screen before the window hides
     }
@@ -266,6 +267,7 @@ Window {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Units.largeSpacing
+                    z: 2 // the weather popup opens over the page
 
                     // Fixed line heights: Segoe's line box is taller than Inter's and would squeeze the tabs.
                     ColumnLayout {
@@ -288,7 +290,17 @@ Window {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item { // weather sits here, left-aligned, when there's room
+                        id: weatherSlot
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        WeatherBadge {
+                            id: weatherBadge
+                            x: 4
+                            weather: win.bridge.weather
+                            room: weatherSlot.width
+                        }
+                    }
 
                     TabSwitcher {
                         id: tabs

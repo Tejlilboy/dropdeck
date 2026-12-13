@@ -909,6 +909,210 @@ class Notes(QObject):
             os.startfile(str(NOTES_IMG_DIR / n["image"]))
 
 
+# ── Weather (Open-Meteo, opt-in: nothing is fetched until a city is set) ─────────────────────
+WEATHER_FILE = DATA_DIR / "weather.json"
+WEATHER_STALE_S = 30 * 60              # re-fetched when the deck opens and the last copy is older
+FAHRENHEIT_COUNTRIES = {"US", "LR", "MM", "BS", "BZ", "KY", "PW"}
+# WMO weather codes -> (words, icon); night swaps sun icons for the moon.
+WMO = [((0,), "Clear", "sun"), ((1,), "Mostly clear", "cloud-sun"), ((2,), "Partly cloudy", "cloud-sun"),
+       ((3,), "Cloudy", "cloud"), ((45, 48), "Fog", "cloud-fog"), (tuple(range(51, 58)), "Drizzle", "cloud-rain"),
+       (tuple(range(61, 68)), "Rain", "cloud-rain"), (tuple(range(71, 78)), "Snow", "cloud-snow"),
+       ((80, 81, 82), "Showers", "cloud-rain"), ((85, 86), "Snow showers", "cloud-snow"),
+       ((95, 96, 99), "Thunderstorm", "cloud-lightning")]
+
+
+def wmo(code: int, day: bool = True) -> tuple[str, str]:
+    text, icon = next(((t, i) for codes, t, i in WMO if code in codes), ("—", "cloud"))
+    if not day and icon in ("sun", "cloud-sun"):
+        icon = "moon" if icon == "sun" else "cloud"
+    return text, icon
+
+
+class Weather(QObject):
+    """Current weather and the next hours for one place, from api.open-meteo.com (free, no key).
+    Opt-in: only after the user types a city in Settings (looked up once with Open-Meteo's
+    geocoding). Sends nothing but that place's coordinates, rounded to about 1 km. Fetched at
+    launch and when the deck opens if the last copy is over 30 minutes old: no background timer."""
+    changed = Signal()
+
+    def __init__(self, settings: "AppSettings", parent=None):
+        super().__init__(parent)
+        self._settings = settings
+        self._s = QSettings()
+        self._net = None
+        self._busy = False
+        self._error = ""
+        try:
+            self._data: dict = json.loads(WEATHER_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self._data = {}
+        if self.configured:
+            QTimer.singleShot(6000, self.refresh)
+
+    # ---- properties ----
+    configured = Property(bool, lambda self: self._s.value("weather/lat", None) is not None, notify=changed)
+    place = Property(str, lambda self: str(self._s.value("weather/place", "")), notify=changed)
+    busy = Property(bool, lambda self: self._busy, notify=changed)
+    error = Property(str, lambda self: self._error, notify=changed)
+
+    def _unit(self) -> str:
+        v = self._s.value("weather/unit", None)
+        if v in ("C", "F"):
+            return v
+        return "F" if self._settings.country in FAHRENHEIT_COUNTRIES else "C"
+
+    unit = Property(str, _unit, notify=changed)
+    updatedAt = Property(float, lambda self: self._data.get("fetched", 0.0) * 1000, notify=changed)
+
+    def _now(self) -> dict:
+        d = self._data
+        if not self.configured or "current" not in d or d.get("unit") != self._unit():
+            return {}
+        cur, daily = d["current"], d.get("daily", {})
+        text, icon = wmo(int(cur.get("weather_code", -1)), bool(cur.get("is_day", 1)))
+        today = self._place_now().date().isoformat()
+        i = (daily.get("time") or []).index(today) if today in (daily.get("time") or []) else 0
+        pick = lambda key: (daily.get(key) or [None] * (i + 1))[i]  # noqa: E731
+        return {"temp": round(cur.get("temperature_2m", 0)), "text": text, "icon": icon,
+                "high": None if pick("temperature_2m_max") is None else round(pick("temperature_2m_max")),
+                "low": None if pick("temperature_2m_min") is None else round(pick("temperature_2m_min")),
+                "rain": pick("precipitation_probability_max")}
+
+    now = Property("QVariantMap", _now, notify=changed)
+
+    def _place_now(self) -> dt.datetime:
+        """Wall-clock time at the forecast's place (Open-Meteo's times are in its time zone)."""
+        off = self._data.get("utc_offset_seconds")
+        if off is None:
+            return dt.datetime.now()
+        return dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(seconds=off)
+
+    def _hours(self) -> list[dict]:
+        """The next 12 hours, every 2 hours, starting with the coming hour."""
+        h = self._data.get("hourly", {})
+        if not self._now() or not h.get("time"):
+            return []
+        start = self._place_now().replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
+        out = []
+        for i, t in enumerate(h["time"]):
+            when = dt.datetime.fromisoformat(t)
+            if when >= start and (when - start).seconds // 3600 % 2 == 0 and len(out) < 6:
+                text, icon = wmo(int(h["weather_code"][i]), bool(h.get("is_day", [1] * len(h["time"]))[i]))
+                out.append({"hour": when.hour, "temp": round(h["temperature_2m"][i]), "icon": icon, "text": text,
+                            "rain": (h.get("precipitation_probability") or [None] * len(h["time"]))[i]})
+        return out
+
+    hours = Property("QVariantList", _hours, notify=changed)
+
+    # ---- network ----
+    def _get(self, url: str, done) -> None:
+        from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
+        if self._net is None:
+            self._net = QNetworkAccessManager(self)
+        req = QNetworkRequest(QUrl(url))
+        req.setRawHeader(b"User-Agent", f"Dropdeck/{APP_VERSION} (https://github.com/Tejlilboy/dropdeck)".encode())
+        req.setTransferTimeout(15000)
+        self._busy = True
+        self.changed.emit()
+        reply = self._net.get(req)
+
+        def finished():
+            reply.deleteLater()
+            self._busy = False
+            body = None
+            if reply.error() == QNetworkReply.NetworkError.NoError:
+                try:
+                    body = json.loads(bytes(reply.readAll()).decode("utf-8"))
+                except ValueError:
+                    body = None
+            done(body)
+            self.changed.emit()
+        reply.finished.connect(finished)
+
+    @Slot(str)
+    def setCity(self, text: str) -> None:
+        name = text.strip()
+        if not name or self._busy:
+            return
+        from urllib.parse import quote
+
+        def found(body):
+            hits = (body or {}).get("results") or []
+            if body is None:
+                self._error = "Couldn't reach Open-Meteo. Check the connection and try again."
+                return
+            if not hits:
+                self._error = f"Couldn't find \"{name}\". Try the city name, or add the country (Paris, France)."
+                return
+            h = hits[0]
+            place = ", ".join(x for x in (h.get("name"), h.get("admin1") or h.get("country")) if x)
+            self._s.setValue("weather/lat", round(float(h["latitude"]), 2))
+            self._s.setValue("weather/lon", round(float(h["longitude"]), 2))
+            self._s.setValue("weather/place", place)
+            self._error = ""
+            self._data = {}
+            QTimer.singleShot(0, self.refresh)
+
+        # "Paris, France": search the city, then prefer a match in that country/region
+        city, _, hint = name.partition(",")
+        url = f"https://geocoding-api.open-meteo.com/v1/search?name={quote(city.strip())}&count=10&language=en&format=json"
+
+        def pick(body):
+            if body and hint.strip() and body.get("results"):
+                want = hint.strip().lower()
+                body["results"].sort(key=lambda r: not any(want in str(r.get(k, "")).lower()
+                                                           for k in ("country", "admin1", "country_code")))
+            found(body)
+        self._get(url, pick)
+
+    @Slot()
+    def refresh(self) -> None:
+        if not self.configured or self._busy:
+            return
+        lat, lon, unit = self._s.value("weather/lat"), self._s.value("weather/lon"), self._unit()
+        url = ("https://api.open-meteo.com/v1/forecast"
+               f"?latitude={float(lat):.2f}&longitude={float(lon):.2f}"
+               "&current=temperature_2m,weather_code,is_day"
+               "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+               "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+               "&forecast_days=2&timezone=auto" + ("&temperature_unit=fahrenheit" if unit == "F" else ""))
+
+        def done(body):
+            if not body or "current" not in body:
+                self._error = "Couldn't update the weather." if self._data else "Couldn't reach Open-Meteo."
+                return
+            self._data = {k: body.get(k) for k in ("current", "hourly", "daily", "utc_offset_seconds")}
+            self._data.update(fetched=time.time(), unit=unit)
+            self._error = ""
+            try:
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                WEATHER_FILE.write_text(json.dumps(self._data), encoding="utf-8")
+            except OSError:
+                pass
+        self._get(url, done)
+
+    def maybe_refresh(self) -> None:
+        """When the deck opens: fetch only if the last copy is stale (or in the wrong unit)."""
+        if self.configured and (time.time() - self._data.get("fetched", 0) > WEATHER_STALE_S
+                                or self._data.get("unit") != self._unit()):
+            self.refresh()
+
+    @Slot(str)
+    def setUnit(self, unit: str) -> None:
+        if unit in ("C", "F") and unit != self._unit():
+            self._s.setValue("weather/unit", unit)
+            self.changed.emit()
+            self.refresh()
+
+    @Slot()
+    def remove(self) -> None:
+        for k in ("lat", "lon", "place"):
+            self._s.remove(f"weather/{k}")
+        self._data, self._error = {}, ""
+        WEATHER_FILE.unlink(missing_ok=True)
+        self.changed.emit()
+
+
 def time_text(hhmm: str, use24h: bool) -> str:
     return hhmm if use24h else dt.datetime.strptime(hhmm, "%H:%M").strftime("%I:%M %p").lstrip("0")
 
@@ -2153,6 +2357,7 @@ class Bridge(QObject):
         self._lyrics = Lyrics(self._settings, self._media, self)
         self._school = School(self)
         self._notes = Notes(self)
+        self._weather = Weather(self._settings, self)
         self._calendar = Calendar(self._settings, self._school, self)
         self._github = GitHub(self._settings, self)
         self._hotkey_error = ""
@@ -2209,6 +2414,7 @@ class Bridge(QObject):
     lyrics = Property(QObject, lambda self: self._lyrics, constant=True)
     school = Property(QObject, lambda self: self._school, constant=True)
     notes = Property(QObject, lambda self: self._notes, constant=True)
+    weather = Property(QObject, lambda self: self._weather, constant=True)
     calendar = Property(QObject, lambda self: self._calendar, constant=True)
     github = Property(QObject, lambda self: self._github, constant=True)
     screenRect = Property(QRect, lambda self: self._screen_rect, constant=True)
@@ -2229,6 +2435,8 @@ class Bridge(QObject):
         if value != self._sheet_open:
             self._sheet_open = value
             self._last_activity = time.monotonic()  # pill stays up for a while after the sheet closes
+            if value:
+                self._weather.maybe_refresh()
             self.sheetOpenChanged.emit()
 
     sheetOpen = Property(bool, _get_sheet_open, _set_sheet_open, notify=sheetOpenChanged)

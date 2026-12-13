@@ -90,6 +90,7 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   DeleteFile(DataDir() + '\lyrics.db');   // caches are never worth keeping
   DeleteFile(DataDir() + '\school.json'); // (the school feed link itself is in the registry key above)
+  DeleteFile(DataDir() + '\weather.json');
   HasOwnData := FileExists(DataDir() + '\events.json') or FileExists(DataDir() + '\notes.json');
   if HasOwnData and not UninstallSilent() then
   begin

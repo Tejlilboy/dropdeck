@@ -32,6 +32,14 @@ Entries for the Windows port are prefixed **[Windows]**.
 - Colours: Catppuccin preset replaced by **Custom**: any colour edit that doesn't match a preset
   saves the six colours to `color/custom`, and Custom brings them back. Colours that matched no
   preset at first start (e.g. the old Catppuccin) become the Custom set.
+- Weather beside the clock: `Weather` (dropdeck.py) uses Open-Meteo (free, no key). Opt-in:
+  a city typed in Settings is looked up once (geocoding; "City, Country" prefers that country),
+  coordinates rounded to 2 decimals. Forecast fetched at launch and on deck open if older than
+  30 min (no timer); cached in weather.json; °C/°F (default °F for US-style countries, from the
+  holiday country). `WeatherBadge.qml` in the header: icon + temperature on the clock's line,
+  conditions + high/low on the date's line; compact or hidden when the header is narrow (the
+  Media page at its default width has no room). Click: next 12 h every 2 h in the place's own
+  time zone. Outline icons (sun/moon/cloud/rain/snow/storm/fog) in the theme's grey.
 - Notes take pictures: Paste / Ctrl+V / dropping image files. Saved in `notes\` next to
   notes.json, PNG (screenshots) or JPEG 90 for big photos without transparency, scaled to at most
   2560 px; the list decodes them at 300 px high. Clipboard order: image files from Explorer, then
