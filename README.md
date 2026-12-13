@@ -20,7 +20,7 @@ Download `Dropdeck-Setup-<version>.exe` from the
 may ask you to confirm (**More info** → **Run anyway**).
 
 - **Six pages:** Dashboard, Media, Calendar, System, Notes, GitHub (keys 1–6). Switch off any
-  you don't use; the rest appear in the order you switch them on.
+  you don't use, and drag the tabs into any order.
 - **School deadlines:** paste your Brightspace calendar link and assignments show up in the
   calendar, each due day marked with a dot in a colour you pick.
 - **Notes:** a quick scratch pad; paste something in and grab it later.

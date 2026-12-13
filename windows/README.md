@@ -77,14 +77,15 @@ The gear next to the page tabs:
 - 12 or 24-hour clock
 - holiday country (26 countries, or none)
 - lyrics: on/off, and clear the saved lyrics
-- pages: switch any page on or off (at least one stays on). Pages appear in the order you switch
-  them on; to move a page to the end, switch it off and on again
+- pages: switch any page on or off (at least one stays on); one you switch on goes last
 - GitHub: revoke access
 - school calendar: paste your Brightspace calendar link, refresh or remove it
 - auto hide: whether the clock pill slides away, or stays on screen (except for fullscreen apps)
-- customize size: when on, close settings and drag the deck's left, right or bottom edge (or a
-  bottom corner). Each page keeps its own size; **Reset sizes** goes back to the defaults
-- colours: Neutral, Catppuccin, Black and Light presets, or click any colour circle for a colour
+- customize: when on, close settings and drag the deck's left, right or bottom edge (or a
+  bottom corner) to resize it, or drag a tab sideways to change the page order. Each page keeps
+  its own size; **Reset sizes** goes back to the defaults
+- colours: Neutral, Black and Light presets, plus **Custom**, which keeps your own colours from
+  the last time you changed one (so you can try a preset and come back), or click any colour circle for a colour
   wheel (hue and saturation on the wheel, brightness on the bar) or type a hex code
 - start with Windows, and Quit
 

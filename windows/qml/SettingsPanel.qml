@@ -197,7 +197,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "Click a page to switch it on or off. Numbers are the order in the deck: a page you switch on goes last. At least one stays on."
+                    text: "Click a page to switch it on or off; one you switch on goes last. To reorder, turn on Customize below, close settings and drag the tabs. At least one page stays on."
                 }
                 Text {
                     Layout.topMargin: 2
@@ -305,7 +305,7 @@ Rectangle {
                           : "The clock pill stays on screen. It hides only while a fullscreen app is in front."
                 }
 
-                Heading { text: "CUSTOMIZE SIZE" }
+                Heading { text: "CUSTOMIZE" }
                 RowLayout {
                     spacing: 4
                     Chip { text: "On"; selected: panel.deck.customize; onClicked: panel.deck.customize = true }
@@ -321,7 +321,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "When on, close settings and drag the deck's left, right or bottom edge. Each page keeps its own size."
+                    text: "When on, close settings: drag the deck's left, right or bottom edge to resize it (each page keeps its own size), or drag a tab to reorder the pages."
                 }
 
                 Heading { text: "START WITH WINDOWS" }
@@ -365,10 +365,11 @@ Rectangle {
                             required property string modelData
                             text: modelData
                             selected: theme.preset === modelData
+                            // Custom: your own colours from last time; until you change one, it's dim
+                            opacity: modelData === "Custom" && !theme.hasCustom ? 0.45 : 1
                             onClicked: theme.applyPreset(modelData)
                         }
                     }
-                    Chip { text: "Custom"; visible: theme.preset === "Custom"; selected: true }
                 }
 
                 Repeater {
@@ -415,7 +416,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "Click a circle for the colour wheel, or type a hex code. Highlight: selected tab, today, borders."
+                    text: "Click a circle for the colour wheel, or type a hex code. Your own colours are kept under Custom. Highlight: selected tab, today, borders."
                 }
             }
         }

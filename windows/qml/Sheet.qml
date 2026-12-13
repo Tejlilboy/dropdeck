@@ -16,7 +16,8 @@ Window {
     required property QtObject bridge
 
     // Every page. Which are on, and their order (the order they were switched on in Settings),
-    // comes from appSettings.shownPages; tabs, keys 1-6 and --open follow that order.
+    // comes from appSettings.shownPages (switched-on order; tabs can be dragged in customize
+    // mode); tabs, keys 1-6 and --open follow that order.
     readonly property var allPages: [
         { key: "dashboard", text: "Dashboard", icon: "layout-dashboard", width: 720 },
         { key: "media", text: "Media", icon: "music", width: 540, height: bridge.lyrics.allowed ? 470 : defaultHeight },
@@ -292,6 +293,8 @@ Window {
                     TabSwitcher {
                         id: tabs
                         tabs: win.pages
+                        reorderable: win.customize && !settingsPanel.visible
+                        onMoved: (from, to) => appSettings.movePage(win.pages[from].key, to)
                         Component.onCompleted: {
                             const saved = settings.lastPage;
                             currentIndex = (saved >= 0 && saved < count) ? saved : 0;

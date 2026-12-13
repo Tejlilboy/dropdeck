@@ -1,4 +1,4 @@
-"""Dropdeck for Windows 11: the Catppuccin Mocha panel that drops from the top screen edge.
+"""Dropdeck for Windows 11: the panel that drops from the top screen edge.
 
 Open/close: Win+Alt+C, or click the clock pill at the top-center of the desktop.
 The pill hides while the active window covers it (maximized/fullscreen apps), unless Auto hide
@@ -417,7 +417,7 @@ class AppSettings(QObject):
                       lambda self, v: self._put("use24h", bool(v)), notify=changed)
     country = Property(str, lambda self: str(self._s.value("country", "US")),
                        lambda self, v: self._put("country", str(v)), notify=changed)
-    # Pages that are on, in the order the user switched them on (keys: dashboard, media, calendar,
+    # Pages that are on, in the order the user switched them on or dragged them to (keys: dashboard, media, calendar,
     # system, notes, github); a page switched on goes to the end. Older settings (hiddenPages from
     # early 0.6 builds, showGitHub before that) become the default order minus what was off.
     def _shown(self) -> list[str]:
@@ -447,6 +447,16 @@ class AppSettings(QObject):
         if not order:
             return  # keep at least one page
         self._s.setValue("showGitHub", "github" in order)
+        self._put("pageOrder", ",".join(order))
+
+    @Slot(str, int)
+    def movePage(self, key: str, index: int) -> None:
+        """Dragging a tab in customize mode: put `key` at `index` among the pages that are on."""
+        order = self._shown()
+        if key not in order:
+            return
+        order.remove(key)
+        order.insert(max(0, min(index, len(order))), key)
         self._put("pageOrder", ",".join(order))
 
     showGitHub = Property(bool, lambda self: "github" in self._shown(),
@@ -1954,7 +1964,6 @@ class Lyrics(QObject):
 THEME_ROLES = ["background", "card", "highlight", "text", "accent", "school"]
 THEME_PRESETS = {
     "Neutral": ["#1c1c1c", "#242424", "#404040", "#dcdcdc", "#a8a8a8", "#e0a458"],
-    "Catppuccin": ["#181825", "#1e1e2e", "#45475a", "#cdd6f4", "#cba6f7", "#e0a458"],
     "Black": ["#000000", "#0e0e0e", "#2e2e2e", "#e6e6e6", "#a8a8a8", "#e0a458"],
     "Light": ["#f3f3f3", "#ffffff", "#d4d4d4", "#1f1f1f", "#5a5a5a", "#e0a458"],
 }
@@ -1973,7 +1982,17 @@ class Theme(QObject):
         super().__init__(parent)
         self._s = QSettings()
         self._c: dict[str, str] = {}
+        # Colours from before "Custom" existed (e.g. the old Catppuccin preset) become the Custom set.
+        if self._s.value("color/custom", None) is None and self._current() not in THEME_PRESETS.values():
+            self._s.setValue("color/custom", ",".join(self._current()))
         self._derive()
+
+    def _current(self) -> list[str]:
+        return [self._role(r) for r in THEME_ROLES]
+
+    def _custom(self) -> list[str]:
+        v = str(self._s.value("color/custom", "") or "").split(",")
+        return v if len(v) == len(THEME_ROLES) and all(QColor.isValidColorName(c) for c in v) else []
 
     def _role(self, role: str) -> str:
         return str(self._s.value(f"color/{role}", THEME_PRESETS["Neutral"][THEME_ROLES.index(role)]))
@@ -2002,21 +2021,26 @@ class Theme(QObject):
 
     roles = Property("QVariantList", lambda self: [{"role": r, "value": self._role(r)} for r in THEME_ROLES],
                      notify=changed)
-    presets = Property("QStringList", lambda self: list(THEME_PRESETS), constant=True)
-    preset = Property(str, lambda self: next((n for n, v in THEME_PRESETS.items()
-                                              if v == [self._role(r) for r in THEME_ROLES]), "Custom"), notify=changed)
+    # "Custom" is the user's own last colours: every edit that doesn't match a preset saves them.
+    presets = Property("QStringList", lambda self: ["Neutral", "Custom", "Black", "Light"], constant=True)
+    preset = Property(str, lambda self: next((n for n, v in THEME_PRESETS.items() if v == self._current()), "Custom"),
+                      notify=changed)
+    hasCustom = Property(bool, lambda self: bool(self._custom()), notify=changed)
 
     @Slot(str, str, result=bool)
     def setColor(self, role: str, value: str) -> bool:
         if role not in THEME_ROLES or not QColor.isValidColorName(value.strip()):
             return False
         self._s.setValue(f"color/{role}", QColor(value.strip()).name())
+        if self._current() not in THEME_PRESETS.values():
+            self._s.setValue("color/custom", ",".join(self._current()))
         self._derive()
         return True
 
     @Slot(str)
     def applyPreset(self, name: str) -> None:
-        for role, value in zip(THEME_ROLES, THEME_PRESETS.get(name, [])):
+        values = self._custom() if name == "Custom" else THEME_PRESETS.get(name, [])
+        for role, value in zip(THEME_ROLES, values):
             self._s.setValue(f"color/{role}", value)
         self._derive()
 

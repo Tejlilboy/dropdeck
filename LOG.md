@@ -26,10 +26,16 @@ Entries for the Windows port are prefixed **[Windows]**.
   page you were looking at.
   Dashboard cards follow the switches (an odd last card spans both columns).
 - Uninstaller: always deletes `school.json`; asks about events and notes together.
+- Customize mode: drag a tab sideways to reorder pages (`TabSwitcher.reorderable`; the others
+  slide aside while it moves, `AppSettings.movePage` saves the order on release; a plain click
+  still switches pages).
+- Colours: Catppuccin preset replaced by **Custom**: any colour edit that doesn't match a preset
+  saves the six colours to `color/custom`, and Custom brings them back. Colours that matched no
+  preset at first start (e.g. the old Catppuccin) become the Custom set.
 - Synced lyrics: the current line sits a third of the way down instead of just below the middle
   (one earlier line above, room below for lines that wrap).
 - Fix: the tick-off box in the day list was 2 px outside the list and lost its left edge.
-- Tested offscreen against a local fake feed (28 checks: encryption round trip, UTC/TZID/all-day
+- Tested offscreen against a local fake feed (28 checks, plus 13 for tab dragging and Custom colours: encryption round trip, UTC/TZID/all-day
   dates, folding, tick-off, notes, page switches and order, migration, remove); no QML warnings. Not yet tried against
   a real Brightspace link.
 
