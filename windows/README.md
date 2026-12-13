@@ -65,8 +65,10 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 4. **System:** CPU, GPU and video memory (from Windows performance counters), RAM, swap, disk,
   network, uptime, and Wi-Fi and battery on machines that have them.
 5. **Notes:** a scratch pad for quick notes. Type and press Enter, or copy something anywhere and
-  click **Paste** to keep it. Click a note to edit it; copy it back or delete it with the buttons
-  beside it. Newest first.
+  click **Paste** to keep it: text or a picture (a screenshot, a copied image, or image files
+  copied in File Explorer). Ctrl+V in the note box and dragging image files onto the page work
+  too. Click a text note to edit it, or a picture to open it full size; copy it back or delete it
+  with the buttons beside it. Newest first.
 6. **GitHub:** your recently pushed repositories, latest commits, and which local copies have
   unpushed or uncommitted work, with a one-click Push. See [Privacy](#privacy).
 
@@ -103,7 +105,8 @@ The gear next to the page tabs:
   account (DPAPI) and only ever sends it to your school's Brightspace, once an hour while
   Dropdeck runs, to download the calendar. Deadlines are kept in
   `%LOCALAPPDATA%\Dropdeck\school.json`; **Remove** deletes the link and that file.
-- Notes are kept in `%LOCALAPPDATA%\Dropdeck\notes.json` and never leave your PC.
+- Notes are kept in `%LOCALAPPDATA%\Dropdeck\notes.json` (pictures in the `notes` folder next to
+  it; very large ones are scaled down to 2560 px) and never leave your PC.
 - **Lyrics ask first.** Until you turn them on (the **Show lyrics** button on the Media page, or
   Settings → Lyrics), nothing is sent. After that, for each new song Dropdeck sends its title,
   artist, album and length to [lrclib.net](https://lrclib.net), a free, open lyrics database, and

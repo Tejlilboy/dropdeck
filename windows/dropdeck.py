@@ -779,10 +779,14 @@ class School(QObject):
 
 # ── Notes: quick text snippets (notes.json) ──────────────────────────────────────────────────
 NOTES_FILE = DATA_DIR / "notes.json"
+NOTES_IMG_DIR = DATA_DIR / "notes"     # pasted images, one file per note
+NOTE_IMG_MAX = 2560                    # longest side; bigger images are scaled down when saved
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"}
 
 
 class Notes(QObject):
-    """Newest first. Each note: {"id", "text", "updated" (ms)}."""
+    """Newest first. Each note: {"id", "text", "updated" (ms)}; image notes also have "image" (a
+    file name in NOTES_IMG_DIR), "w" and "h"."""
     changed = Signal()
 
     def __init__(self, parent=None):
@@ -792,7 +796,11 @@ class Notes(QObject):
         except (OSError, ValueError):
             self._notes = []
 
-    items = Property("QVariantList", lambda self: self._notes, notify=changed)
+    def _items(self) -> list[dict]:
+        return [{**n, "imageUrl": QUrl.fromLocalFile(str(NOTES_IMG_DIR / n["image"])).toString()}
+                if n.get("image") else n for n in self._notes]
+
+    items = Property("QVariantList", _items, notify=changed)
 
     def _save(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -800,6 +808,9 @@ class Notes(QObject):
         tmp.write_text(json.dumps(self._notes, indent=1), encoding="utf-8")
         tmp.replace(NOTES_FILE)
         self.changed.emit()
+
+    def _find(self, note_id: str) -> dict | None:
+        return next((n for n in self._notes if n["id"] == note_id), None)
 
     @Slot(str, result=str)
     def add(self, text: str) -> str:
@@ -810,27 +821,92 @@ class Notes(QObject):
         self._save()
         return note["id"]
 
+    def _add_image(self, img) -> str:
+        """Saves a QImage as a note: PNG (screenshots stay sharp), or JPEG for big photos."""
+        from PySide6.QtCore import Qt
+        if img is None or img.isNull():
+            return ""
+        if max(img.width(), img.height()) > NOTE_IMG_MAX:
+            img = img.scaled(NOTE_IMG_MAX, NOTE_IMG_MAX, Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+        note_id = uuid.uuid4().hex
+        photo = not img.hasAlphaChannel() and img.width() * img.height() > 1_500_000
+        name = note_id + (".jpg" if photo else ".png")
+        NOTES_IMG_DIR.mkdir(parents=True, exist_ok=True)
+        if not img.save(str(NOTES_IMG_DIR / name), "JPG" if photo else "PNG", 90 if photo else -1):
+            return ""
+        self._notes.insert(0, {"id": note_id, "text": "", "image": name, "w": img.width(), "h": img.height(),
+                               "updated": time.time() * 1000})
+        self._save()
+        return note_id
+
+    def _image_files(self, urls) -> list[str]:
+        return [u.toLocalFile() for u in urls
+                if u.isLocalFile() and Path(u.toLocalFile()).suffix.lower() in IMAGE_EXTS]
+
     @Slot(result=str)
     def addFromClipboard(self) -> str:
-        return self.add(QGuiApplication.clipboard().text())
+        """Image files copied in Explorer, then text, then a copied picture."""
+        from PySide6.QtGui import QImage
+        md = QGuiApplication.clipboard().mimeData()
+        if md is None:
+            return ""
+        files = self._image_files(md.urls()) if md.hasUrls() else []
+        if files:
+            return [self._add_image(QImage(f)) for f in files][-1]
+        if md.hasText() and md.text().strip():
+            return self.add(md.text())
+        if md.hasImage():
+            return self._add_image(QGuiApplication.clipboard().image())
+        return ""
+
+    @Slot(result=str)
+    def pasteImage(self) -> str:
+        """Ctrl+V in the note box: keeps a copied picture as a note; "" leaves text to the box."""
+        md = QGuiApplication.clipboard().mimeData()
+        if md is None or (md.hasText() and md.text().strip() and not self._image_files(md.urls())):
+            return ""
+        return self.addFromClipboard() if (md.hasImage() or md.hasUrls()) else ""
+
+    @Slot("QVariantList", result=int)
+    def addFiles(self, urls) -> int:
+        """Image files dropped on the page."""
+        from PySide6.QtGui import QImage
+        files = self._image_files([QUrl(u) if not isinstance(u, QUrl) else u for u in urls])
+        return sum(1 for f in files if self._add_image(QImage(f)))
 
     @Slot(str, str)
     def update(self, note_id: str, text: str) -> None:
-        for n in self._notes:
-            if n["id"] == note_id:
-                if n["text"] != text:
-                    n["text"], n["updated"] = text, time.time() * 1000
-                    self._save()
-                return
+        n = self._find(note_id)
+        if n and not n.get("image") and n["text"] != text:
+            n["text"], n["updated"] = text, time.time() * 1000
+            self._save()
 
     @Slot(str)
     def remove(self, note_id: str) -> None:
-        self._notes = [n for n in self._notes if n["id"] != note_id]
+        n = self._find(note_id)
+        if n and n.get("image"):
+            (NOTES_IMG_DIR / n["image"]).unlink(missing_ok=True)
+        self._notes = [x for x in self._notes if x["id"] != note_id]
         self._save()
 
     @Slot(str)
     def copy(self, text: str) -> None:
         QGuiApplication.clipboard().setText(text)
+
+    @Slot(str)
+    def copyImage(self, note_id: str) -> None:
+        from PySide6.QtGui import QImage
+        n = self._find(note_id)
+        if n and n.get("image"):
+            QGuiApplication.clipboard().setImage(QImage(str(NOTES_IMG_DIR / n["image"])))
+
+    @Slot(str)
+    def openImage(self, note_id: str) -> None:
+        """Full size, in the default image viewer."""
+        n = self._find(note_id)
+        if n and n.get("image") and (NOTES_IMG_DIR / n["image"]).exists():
+            os.startfile(str(NOTES_IMG_DIR / n["image"]))
 
 
 def time_text(hhmm: str, use24h: bool) -> str:

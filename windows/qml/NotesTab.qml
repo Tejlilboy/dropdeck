@@ -3,8 +3,9 @@ import QtQuick.Layouts
 import "units.js" as Units
 
 // Notes: quick snippets to grab later. Type and press Enter (Shift+Enter for a new line), or
-// Paste to keep whatever is on the clipboard. Click a note to edit it; copy or delete it with
-// the buttons on its right. Data: the Notes object in dropdeck.py (notes.json).
+// Paste to keep whatever is on the clipboard, text or a picture (Ctrl+V in the box works too, and
+// image files can be dropped on the page). Click a text note to edit it, a picture to open it;
+// copy or delete with the buttons on the right. Data: the Notes object in dropdeck.py.
 Item {
     id: page
 
@@ -88,11 +89,13 @@ Item {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
                                 page.addTyped();
                                 event.accepted = true;
+                            } else if (event.matches(StandardKey.Paste) && page.notes.pasteImage() !== "") {
+                                event.accepted = true; // a picture became a note; text pastes into the box as usual
                             }
                         }
                         Text {
                             visible: composer.text.length === 0
-                            text: "Type a note and press Enter…"
+                            text: "Type a note and press Enter, or paste text or a picture…"
                             color: theme.overlay0
                         }
                     }
@@ -122,7 +125,7 @@ Item {
                 Text { Layout.alignment: Qt.AlignHCenter; text: "No notes yet"; color: theme.text; font.bold: true }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Copy something, then press Paste to keep it here for later."
+                    text: "Copy text or a picture, then press Paste to keep it here for later."
                     color: theme.subtext0
                     font.pixelSize: 12
                 }
@@ -139,6 +142,7 @@ Item {
                     id: card
                     required property var modelData
                     readonly property bool editing: page.editingId === modelData.id
+                    readonly property bool isImage: !!modelData.image
                     width: list.width
                     height: body.implicitHeight + 20
                     radius: page.cardRadius
@@ -149,8 +153,9 @@ Item {
                         id: hover
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.IBeamCursor
+                        cursorShape: card.isImage ? Qt.PointingHandCursor : Qt.IBeamCursor
                         onClicked: {
+                            if (card.isImage) { page.notes.openImage(card.modelData.id); return; }
                             page.editingId = card.modelData.id;
                             editor.text = card.modelData.text;
                             editor.forceActiveFocus();
@@ -170,9 +175,22 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 3
+                            Image {
+                                visible: card.isImage
+                                readonly property real fit: Math.min(1, 150 / Math.max(1, card.modelData.h || 1),
+                                                                     (list.width - 90) / Math.max(1, card.modelData.w || 1))
+                                Layout.preferredWidth: Math.round((card.modelData.w || 0) * fit)
+                                Layout.preferredHeight: Math.round((card.modelData.h || 0) * fit)
+                                source: card.isImage ? card.modelData.imageUrl : ""
+                                sourceSize.height: 300 // decode small: the file stays full size
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                smooth: true
+                                mipmap: true
+                            }
                             Text {
                                 Layout.fillWidth: true
-                                visible: !card.editing
+                                visible: !card.editing && !card.isImage
                                 text: card.modelData.text
                                 color: theme.text
                                 wrapMode: Text.Wrap
@@ -204,7 +222,11 @@ Item {
                                 }
                             }
                             Text {
-                                text: card.editing ? "Enter to save · Shift+Enter for a new line" : page.ago(card.modelData.updated)
+                                Layout.fillWidth: true // keeps the column full width for picture notes too
+                                elide: Text.ElideRight
+                                text: card.editing ? "Enter to save · Shift+Enter for a new line"
+                                      : card.isImage ? "Picture · " + card.modelData.w + "×" + card.modelData.h + " · " + page.ago(card.modelData.updated)
+                                      : page.ago(card.modelData.updated)
                                 color: theme.overlay0
                                 font.pixelSize: 11
                             }
@@ -213,7 +235,8 @@ Item {
                             Layout.alignment: Qt.AlignTop
                             iconName: page.copiedId === card.modelData.id ? "check" : "copy"
                             onClicked: {
-                                page.notes.copy(card.modelData.text);
+                                if (card.isImage) page.notes.copyImage(card.modelData.id);
+                                else page.notes.copy(card.modelData.text);
                                 page.copiedId = card.modelData.id;
                                 copiedReset.restart();
                             }
@@ -227,5 +250,22 @@ Item {
                 }
             }
         }
+    }
+
+    // Image files dragged in from Explorer.
+    DropArea {
+        id: drop
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: d => { if (d.hasUrls) page.notes.addFiles(d.urls); }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: drop.containsDrag
+        radius: page.cardRadius
+        color: Qt.alpha(theme.base, 0.92)
+        border.color: theme.overlay0
+        border.width: 1.5
+        Text { anchors.centerIn: parent; text: "Drop pictures to keep them as notes"; color: theme.text; font.bold: true }
     }
 }
