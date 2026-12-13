@@ -44,7 +44,9 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 2. **Media:** whatever is playing in Windows' media controls: YouTube or YouTube Music in your
    browser, Spotify, and so on. Cover art, title and artist, a progress bar you can click to seek,
    play/pause, previous/next, and volume sliders for the playing app and the whole system (click
-   the speaker to mute). When several apps are playing, pick one at the top.
+   the speaker to mute). When several apps are playing, pick one at the top. When nothing is
+   playing, the play button opens your YouTube Music liked songs in the browser you last played
+   music in (so you're already signed in); a non-browser player like Spotify gets an Open button.
    **Lyrics** (optional, off until you turn them on): time-synced lyrics scroll under the title,
    with the current line highlighted, from [LRCLIB](https://lrclib.net). Songs without synced
    timings show plain lyrics you can scroll. See [Privacy](#privacy).

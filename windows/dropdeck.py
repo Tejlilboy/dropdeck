@@ -1017,6 +1017,11 @@ MEDIA_APPS = [("chrome", "Chrome", "chrome.exe"), ("msedge", "Edge", "msedge.exe
               ("spotify", "Spotify", "spotify.exe"), ("vlc", "VLC", "vlc.exe"), ("zunemusic", "Media Player", "Microsoft.Media.Player.exe")]
 
 
+BROWSER_EXES = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
+YTM_HOME = "https://music.youtube.com/"
+YTM_LIKED = "https://music.youtube.com/watch?list=LM"  # "Liked music", starts at the first song
+
+
 def media_app(app_id: str) -> tuple[str, str]:
     """Friendly name and audio process name for a media session's app id ("Chrome", "Spotify.exe", ...)."""
     low = app_id.lower()
@@ -1044,6 +1049,8 @@ class Media(QObject):
         self._cover_key = None
         self._cover = ""
         self._cover_recheck = 0.0      # re-read the cover until then: browsers send it after the title
+        self._seen_exe = ""            # remembered player, so "Play" can reopen it once it's closed
+        self._s = QSettings()
         self._busy = False
         self._loop: asyncio.AbstractEventLoop | None = None
         self._mgr = None
@@ -1160,6 +1167,9 @@ class Media(QObject):
         self._busy = False
         if "error" in out:
             return
+        if out.get("exe") and out["exe"] != self._seen_exe:
+            self._seen_exe = out["exe"]
+            self._remember_player(out["exe"], out.get("source", ""))
         if "coverKey" in out:
             self._cover_key = out.pop("coverKey")
             self._cover = out.pop("coverData")
@@ -1185,6 +1195,54 @@ class Media(QObject):
             self._volume = vol
             if emit:
                 self.changed.emit()
+
+    # ---- reopening a player when nothing is playing ---------------------------------------------
+    def _remember_player(self, exe: str, name: str) -> None:
+        """Store the full path of the browser (or app) that last played, once per change."""
+        try:
+            path = next((p.info["exe"] for p in psutil.process_iter(["name", "exe"])
+                         if (p.info["name"] or "").lower() == exe.lower() and p.info["exe"]), "")
+        except Exception:
+            path = ""
+        if not path:
+            return
+        kind = "browser" if exe.lower() in BROWSER_EXES else "app"
+        self._s.setValue(f"media/{kind}Path", path)
+        self._s.setValue(f"media/{kind}Name", name)
+        self.changed.emit()
+
+    def _get_launch(self) -> dict:
+        out = {}
+        for kind in ("browser", "app"):
+            path = str(self._s.value(f"media/{kind}Path", "") or "")
+            out[kind] = str(self._s.value(f"media/{kind}Name", "") or "") if path and os.path.exists(path) else ""
+        return out
+
+    launch = Property("QVariantMap", _get_launch, notify=changed)
+
+    @Slot(bool)
+    def openYouTubeMusic(self, liked: bool) -> None:
+        """Open YouTube Music in the browser that last played media (you're signed in there),
+        or the default browser. liked=True starts the "Liked music" playlist."""
+        url = YTM_LIKED if liked else YTM_HOME
+        path = str(self._s.value("media/browserPath", "") or "")
+        try:
+            if path and os.path.exists(path):
+                subprocess.Popen([path, url], creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS)
+                return
+        except OSError:
+            pass
+        webbrowser.open(url)
+
+    @Slot()
+    def openLastApp(self) -> None:
+        """Start the non-browser player that last played (Spotify, VLC...)."""
+        path = str(self._s.value("media/appPath", "") or "")
+        if path and os.path.exists(path):
+            try:
+                subprocess.Popen([path], creationflags=subprocess.DETACHED_PROCESS)
+            except OSError:
+                pass
 
     @Slot()
     def playPause(self) -> None:

@@ -146,6 +146,38 @@ Item {
                     color: theme.subtext0
                     font.pixelSize: 12
                 }
+
+                // Start music again: YouTube Music in the browser that last played (signed in there).
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 10
+                    spacing: 10
+                    RoundButton {
+                        size: 44
+                        primary: true
+                        iconName: "play"
+                        onClicked: page.media.openYouTubeMusic(true)
+                    }
+                    ColumnLayout {
+                        spacing: 0
+                        Text { text: "Play your liked music"; color: theme.text; font.bold: true }
+                        Text {
+                            text: "YouTube Music" + (page.media.launch.browser ? " in " + page.media.launch.browser : "")
+                            color: theme.overlay0
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 4
+                    Chip { text: "YouTube Music home"; onClicked: page.media.openYouTubeMusic(false) }
+                    Chip {
+                        visible: page.media.launch.app !== ""
+                        text: "Open " + page.media.launch.app
+                        onClicked: page.media.openLastApp()
+                    }
+                }
             }
 
             Rectangle { // asks before anything is sent to lrclib.net
