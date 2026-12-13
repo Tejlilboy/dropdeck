@@ -15,15 +15,24 @@ Window {
 
     required property QtObject bridge
 
-    // Pages in order. GitHub is last, so hiding it leaves the other indices alone.
+    // Pages in order. Any page can be switched off in Settings (appSettings.hiddenPages);
+    // tabs, keys 1-6 and --open count only the pages that are on.
     readonly property var allPages: [
         { key: "dashboard", text: "Dashboard", icon: "layout-dashboard", width: 720 },
         { key: "media", text: "Media", icon: "music", width: 540, height: bridge.lyrics.allowed ? 470 : defaultHeight },
         { key: "calendar", text: "Calendar", icon: "calendar", width: 610 },
         { key: "system", text: "System", icon: "gauge", width: 590 },
+        { key: "notes", text: "Notes", icon: "sticky-note", width: 560 },
         { key: "github", text: "GitHub", icon: "git-branch", width: 650 }
     ]
-    readonly property var pages: appSettings.showGitHub ? allPages : allPages.slice(0, 4)
+    readonly property var pages: allPages.filter(p => !appSettings.hiddenPages.includes(p.key))
+    // Stay on the same page when another one is switched on or off.
+    property string lastKey: ""
+    onPagesChanged: {
+        const i = indexOf(lastKey);
+        if (i >= 0 && i !== tabs.currentIndex) tabs.currentIndex = i;
+    }
+    onPageChanged: lastKey = page
     readonly property string page: pages[Math.min(tabs.currentIndex, pages.length - 1)].key
     function indexOf(key) { return pages.findIndex(p => p.key === key); }
 
@@ -210,7 +219,7 @@ Window {
             if (event.key === Qt.Key_Escape) win.close();
             else if (event.key === Qt.Key_Right || (event.key === Qt.Key_Tab && event.modifiers & Qt.ControlModifier)) win.cycle(1);
             else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) win.cycle(-1);
-            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_5 && event.key - Qt.Key_1 < tabs.count) tabs.currentIndex = event.key - Qt.Key_1;
+            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && event.key - Qt.Key_1 < tabs.count) tabs.currentIndex = event.key - Qt.Key_1;
             else return;
             event.accepted = true;
         }
@@ -304,7 +313,7 @@ Window {
 
                     StackLayout {
                         anchors.fill: parent
-                        currentIndex: tabs.currentIndex
+                        currentIndex: win.allPages.findIndex(p => p.key === win.page)
 
                         DashboardTab {
                             bridge: win.bridge
@@ -325,6 +334,10 @@ Window {
                         }
                         StatsTab {
                             source: win.bridge.stats
+                        }
+                        NotesTab {
+                            notes: win.bridge.notes
+                            cardRadius: win.cardRadius
                         }
                         GitHubTab {
                             github: win.bridge.github

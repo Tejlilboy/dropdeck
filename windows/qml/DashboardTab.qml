@@ -16,7 +16,10 @@ Item {
 
     readonly property var stats: bridge.stats.data
     readonly property var m: bridge.media.state
-    readonly property bool showGitHub: appSettings.showGitHub
+    // One card per page that's switched on; an odd one out spans the full width.
+    function shown(key) { return !appSettings.hiddenPages.includes(key); }
+    readonly property var cardKeys: ["media", "calendar", "system", "github"].filter(k => shown(k))
+    function span(key) { return cardKeys.length % 2 === 1 && cardKeys[cardKeys.length - 1] === key ? 2 : 1; }
 
     function num(v) { return typeof v === "number" && !isNaN(v) ? v : 0; }
     function pad2(n) { return n < 10 ? "0" + n : "" + n; }
@@ -40,12 +43,13 @@ Item {
         const now = new Date();
         const byYear = {};
         const events = y => byYear[y] || (byYear[y] = bridge.calendar.events(y));
-        today = events(now.getFullYear())[iso(now)] || [];
+        const open = list => (list || []).filter(e => !e.done); // ticked-off school items drop out
+        today = open(events(now.getFullYear())[iso(now)]);
         upcoming = null;
         if (today.length) return;
         for (let i = 1; i <= 60 && !upcoming; i++) {
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-            const list = events(d.getFullYear())[iso(d)];
+            const list = open(events(d.getFullYear())[iso(d)]);
             if (list && list.length) upcoming = { date: d, item: list[0] };
         }
     }
@@ -146,6 +150,13 @@ Item {
         }
     }
 
+    Text {
+        anchors.centerIn: parent
+        visible: dash.cardKeys.length === 0
+        text: "Every other page is switched off. Turn pages on in Settings → Pages."
+        color: theme.subtext0
+    }
+
     GridLayout {
         anchors.fill: parent
         columns: 2
@@ -156,6 +167,8 @@ Item {
 
         // Now playing
         Card {
+            visible: dash.shown("media")
+            Layout.columnSpan: dash.span("media")
             Layout.fillWidth: true; Layout.fillHeight: true
             title: "NOW PLAYING"; iconName: "music"; page: "media"
 
@@ -194,6 +207,8 @@ Item {
 
         // Today
         Card {
+            visible: dash.shown("calendar")
+            Layout.columnSpan: dash.span("calendar")
             Layout.fillWidth: true; Layout.fillHeight: true
             title: "TODAY · " + Qt.formatDate(dash.day, "ddd, MMM d").toUpperCase(); iconName: "calendar"; page: "calendar"
 
@@ -208,12 +223,14 @@ Item {
                         spacing: 8
                         Rectangle {
                             width: 6; height: 6; radius: 3
-                            color: modelData.kind === "holiday" ? theme.accent : Mocha.blue
+                            color: modelData.kind === "holiday" ? theme.accent : modelData.kind === "school" ? theme.school : Mocha.blue
                         }
                         Text {
-                            text: modelData.kind === "holiday" ? "Holiday" : modelData.allDay ? "All day" : dash.showTime(modelData.start)
+                            text: modelData.kind === "holiday" ? "Holiday"
+                                : modelData.kind === "school" ? (modelData.time ? "Due " + dash.showTime(modelData.time) : "Due")
+                                : modelData.allDay ? "All day" : dash.showTime(modelData.start)
                             color: theme.subtext0; font.pixelSize: 12
-                            Layout.preferredWidth: 58
+                            Layout.preferredWidth: 66
                         }
                         Text { Layout.fillWidth: true; text: modelData.title; color: theme.text; elide: Text.ElideRight }
                     }
@@ -242,7 +259,8 @@ Item {
         // System
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true
-            Layout.columnSpan: dash.showGitHub ? 1 : 2
+            visible: dash.shown("system")
+            Layout.columnSpan: dash.span("system")
             title: "SYSTEM"; iconName: "gauge"; page: "system"
 
             GridLayout {
@@ -260,7 +278,8 @@ Item {
 
         // GitHub
         Card {
-            visible: dash.showGitHub
+            visible: dash.shown("github")
+            Layout.columnSpan: dash.span("github")
             Layout.fillWidth: true; Layout.fillHeight: true
             title: "GITHUB"; iconName: "git-branch"; page: "github"
 

@@ -32,8 +32,12 @@ Item {
         const y = cache[d.getFullYear()];
         return (y && y[iso(d)]) || [];
     }
-    function eventColor(ev) { return ev.kind === "user" ? Mocha.blue : ev.federal ? theme.accent : Mocha.teal; }
+    function eventColor(ev) {
+        return ev.kind === "user" ? Mocha.blue : ev.kind === "school" ? theme.school : ev.federal ? theme.accent : Mocha.teal;
+    }
     function eventTime(ev) {
+        if (ev.kind === "school")
+            return (ev.time ? "Due " + editor.showTime(ev.time) : "Due") + (ev.course ? "  ·  " + ev.course : "");
         if (ev.kind !== "user") return "Holiday";
         if (ev.allDay) return "All day";
         return editor.showTime(ev.start) + (ev.end ? " – " + editor.showTime(ev.end) : "");
@@ -208,7 +212,7 @@ Item {
                                     readonly property bool inMonth: date.getMonth() === calTab.month
                                     readonly property bool isToday: calTab.sameDay(date, calTab.hub.today)
                                     readonly property bool isSelected: calTab.sameDay(date, calTab.selectedDate)
-                                    readonly property var events: calTab.eventsFor(date, calTab.holidayCache)
+                                    readonly property var events: calTab.eventsFor(date, calTab.holidayCache).filter(e => !e.done)
                                     readonly property string sub: events.length ? events[0].title : String(calTab.julianDay(date))
 
                                     width: grid.cellWidth
@@ -247,7 +251,7 @@ Item {
                                                 delegate: Rectangle {
                                                     required property int index
                                                     width: 5; height: 5; radius: 2.5
-                                                    color: cell.isToday ? theme.text : calTab.eventColor(cell.events[index])
+                                                    color: cell.isToday && cell.events[index].kind !== "school" ? theme.text : calTab.eventColor(cell.events[index])
                                                 }
                                             }
                                         }
@@ -334,6 +338,7 @@ Item {
                             id: evRow
                             required property var modelData
                             readonly property bool own: modelData.kind === "user"
+                            readonly property bool school: modelData.kind === "school"
                             width: ListView.view.width
                             height: evCol.implicitHeight + 6
                             hoverEnabled: true
@@ -347,19 +352,43 @@ Item {
                                 color: evRow.own && evRow.containsMouse ? theme.surface0 : "transparent"
                             }
                             Rectangle {
+                                visible: !evRow.school
                                 x: 0; y: 6
                                 width: 8; height: 8; radius: 4
                                 color: calTab.eventColor(evRow.modelData)
                             }
+                            MouseArea { // school deadline: tick it off (kept on this PC only)
+                                visible: evRow.school
+                                x: -2; y: 2
+                                width: 14; height: 14
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: calTab.calendar.school.setDone(evRow.modelData.uid, !evRow.modelData.done)
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 4
+                                    color: evRow.modelData.done ? theme.school : "transparent"
+                                    border.color: theme.school
+                                    border.width: 1.5
+                                }
+                                Icon {
+                                    anchors.centerIn: parent
+                                    visible: evRow.modelData.done === true
+                                    width: 10; height: 10
+                                    name: "check"; strokeWidth: 3.5
+                                    color: theme.mantle
+                                }
+                            }
                             ColumnLayout {
                                 id: evCol
-                                x: 14
+                                x: 18
                                 y: 2
-                                width: parent.width - 14
+                                width: parent.width - 18
                                 spacing: 0
+                                opacity: evRow.modelData.done ? 0.5 : 1
                                 Text {
                                     Layout.fillWidth: true
                                     text: evRow.modelData.title
+                                    font.strikeout: evRow.modelData.done === true
                                     color: theme.text
                                     elide: Text.ElideRight
                                     wrapMode: Text.Wrap

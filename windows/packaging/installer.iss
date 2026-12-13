@@ -84,16 +84,20 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  HasOwnData: Boolean;
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
-  DeleteFile(DataDir() + '\lyrics.db'); // the lyrics cache is never worth keeping
-  if FileExists(DataDir() + '\events.json') and not UninstallSilent() then
+  DeleteFile(DataDir() + '\lyrics.db');   // caches are never worth keeping
+  DeleteFile(DataDir() + '\school.json'); // (the school feed link itself is in the registry key above)
+  HasOwnData := FileExists(DataDir() + '\events.json') or FileExists(DataDir() + '\notes.json');
+  if HasOwnData and not UninstallSilent() then
   begin
-    if MsgBox('Also delete your Dropdeck calendar events?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    if MsgBox('Also delete your Dropdeck calendar events and notes?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(DataDir(), True, True, True)
     else
       DeleteFile(DataDir() + '\status.txt');
   end
-  else if not FileExists(DataDir() + '\events.json') then
+  else if not HasOwnData then
     DelTree(DataDir(), True, True, True);
 end;

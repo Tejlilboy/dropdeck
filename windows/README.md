@@ -27,7 +27,7 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
 
 - **Win+Alt+C** opens and closes the deck over anything, fullscreen apps included. **Esc** or
   clicking elsewhere closes it.
-- **Left/Right**, **Ctrl+Tab** or **1–5** switch pages; it remembers the last one. Each page has
+- **Left/Right**, **Ctrl+Tab** or **1–6** switch pages; it remembers the last one. Each page has
   its own size, and the deck glides between them. Clicks beside the deck go to the apps below.
 - **The pill:** a small clock at the top-center of the desktop. Click it to open the deck. With
   **Auto hide** on (the default) it slides away after 10 s without the mouse nearby and whenever
@@ -57,9 +57,16 @@ Needs Windows 10 (1809) or Windows 11, 64-bit. Nothing else to install.
   and your own events. Click a day to add one: title, time or all-day, description and a Windows
   reminder (5 min to 1 day before). Reminders show as normal Windows notifications; ones missed
   while the PC was off still fire if they're less than an hour late.
+  **School deadlines** (optional): paste your Brightspace calendar link in Settings and every
+  assignment, quiz and exam shows up here and on the Dashboard, with a dot in the **School**
+  colour on each day something is due (change it under Colours). Tick a deadline off in the day
+  list once it's done and its dot goes away. See [Privacy](#privacy).
 4. **System:** CPU, GPU and video memory (from Windows performance counters), RAM, swap, disk,
   network, uptime, and Wi-Fi and battery on machines that have them.
-5. **GitHub:** your recently pushed repositories, latest commits, and which local copies have
+5. **Notes:** a scratch pad for quick notes. Type and press Enter, or copy something anywhere and
+  click **Paste** to keep it. Click a note to edit it; copy it back or delete it with the buttons
+  beside it. Newest first.
+6. **GitHub:** your recently pushed repositories, latest commits, and which local copies have
   unpushed or uncommitted work, with a one-click Push. See [Privacy](#privacy).
 
 ### Settings
@@ -70,7 +77,9 @@ The gear next to the page tabs:
 - 12 or 24-hour clock
 - holiday country (26 countries, or none)
 - lyrics: on/off, and clear the saved lyrics
-- GitHub page: show/hide, and revoke access
+- pages: switch any page on or off (at least one stays on)
+- GitHub: revoke access
+- school calendar: paste your Brightspace calendar link, refresh or remove it
 - auto hide: whether the clock pill slides away, or stays on screen (except for fullscreen apps)
 - customize size: when on, close settings and drag the deck's left, right or bottom edge (or a
   bottom corner). Each page keeps its own size; **Reset sizes** goes back to the defaults
@@ -82,9 +91,16 @@ The gear next to the page tabs:
 
 - Everything stays on your PC: events in `%LOCALAPPDATA%\Dropdeck`, settings in
   `HKCU\Software\Dropdeck`. There's no telemetry, and nothing is sent anywhere unless you turn
-  on lyrics or the GitHub page.
+  on lyrics, the GitHub page or the school calendar.
 - The Media page reads the same now-playing info Windows shows in its own media controls, only
   while the deck is open on the Dashboard or Media page, and keeps none of it.
+- **School calendar:** nothing is fetched until you paste a link. In Brightspace open
+  **Calendar → Subscribe** and copy the link it shows. Treat that link like a password: anyone
+  who has it can read your course calendar. Dropdeck stores it encrypted with your Windows
+  account (DPAPI) and only ever sends it to your school's Brightspace, once an hour while
+  Dropdeck runs, to download the calendar. Deadlines are kept in
+  `%LOCALAPPDATA%\Dropdeck\school.json`; **Remove** deletes the link and that file.
+- Notes are kept in `%LOCALAPPDATA%\Dropdeck\notes.json` and never leave your PC.
 - **Lyrics ask first.** Until you turn them on (the **Show lyrics** button on the Media page, or
   Settings → Lyrics), nothing is sent. After that, for each new song Dropdeck sends its title,
   artist, album and length to [lrclib.net](https://lrclib.net), a free, open lyrics database, and
@@ -138,7 +154,8 @@ powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1          # remove
 ```
 
 **Command line** (installed: `Dropdeck.exe`; from source: `pythonw dropdeck.py`):
-`--toggle`, `--open <page>` (0 Dashboard, 1 Media, 2 Calendar, 3 System, 4 GitHub), `--close`,
+`--toggle`, `--open <page>` (0 Dashboard, 1 Media, 2 Calendar, 3 System, 4 Notes, 5 GitHub;
+pages you've switched off are skipped), `--close`,
 `--quit`, `--autostart on|off`, `--selftest <file.json>` (checks the media and volume libraries load).
 
 Other notes:

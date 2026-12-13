@@ -30,9 +30,10 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.6.0"
 FROZEN = getattr(sys, "frozen", False)  # running as the installed Dropdeck.exe (PyInstaller)
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+PAGE_KEYS = ["dashboard", "media", "calendar", "system", "notes", "github"]
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Dropdeck"
 LEGACY_DATA_DIR = DATA_DIR.with_name("clocksheet")  # before the rename to Dropdeck (v0.1.x)
 STATUS_FILE = DATA_DIR / "status.txt"  # "OK", or the problems seen at startup
@@ -416,8 +417,26 @@ class AppSettings(QObject):
                       lambda self, v: self._put("use24h", bool(v)), notify=changed)
     country = Property(str, lambda self: str(self._s.value("country", "US")),
                        lambda self, v: self._put("country", str(v)), notify=changed)
-    showGitHub = Property(bool, lambda self: self._bool("showGitHub", True),
-                          lambda self, v: self._put("showGitHub", bool(v)), notify=changed)
+    # Pages the user switched off in Settings (keys: dashboard, media, calendar, system, notes,
+    # github). The old showGitHub=false setting counts as "github" switched off.
+    def _hidden(self) -> list[str]:
+        v = self._s.value("hiddenPages", None)
+        if v is None:
+            return [] if self._bool("showGitHub", True) else ["github"]
+        return [x for x in (v if isinstance(v, list) else str(v).split(",")) if x]
+
+    hiddenPages = Property("QStringList", _hidden, notify=changed)
+
+    @Slot(str, bool)
+    def setPageShown(self, key: str, shown: bool) -> None:
+        hidden = [k for k in self._hidden() if k != key] + ([] if shown else [key])
+        if len(set(hidden)) >= len(PAGE_KEYS):
+            return  # keep at least one page
+        self._s.setValue("showGitHub", "github" not in hidden)
+        self._put("hiddenPages", ",".join(hidden))
+
+    showGitHub = Property(bool, lambda self: "github" not in self._hidden(),
+                          lambda self, v: self.setPageShown("github", bool(v)), notify=changed)
     countries = Property("QVariantList", lambda self: [{"code": c, "name": n} for c, n in COUNTRIES], constant=True)
     version = Property(str, lambda self: APP_VERSION, constant=True)
     # The clock pill. On: it slides away when idle or covered. Off: it stays, stepping aside only
@@ -527,6 +546,269 @@ def set_autostart(on: bool) -> bool:
     return r.returncode == 0 and autostart_enabled() == on
 
 
+# ── Secrets: Windows DPAPI (encrypted for this Windows user; unreadable elsewhere) ────────────
+class _Blob(ctypes.Structure):
+    _fields_ = [("cbData", wt.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi(data: bytes, protect: bool) -> bytes:
+    crypt32, kernel32 = ctypes.windll.crypt32, ctypes.windll.kernel32
+    buf = ctypes.create_string_buffer(data, len(data))
+    src = _Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
+    out = _Blob()
+    fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    if not fn(ctypes.byref(src), None, None, None, None, 0x1, ctypes.byref(out)):  # 0x1: no UI
+        raise OSError("DPAPI failed")
+    try:
+        return ctypes.string_at(out.pbData, out.cbData)
+    finally:
+        kernel32.LocalFree(out.pbData)
+
+
+def protect_text(text: str) -> str:
+    return base64.b64encode(_dpapi(text.encode("utf-8"), True)).decode()
+
+
+def unprotect_text(blob: str) -> str:
+    try:
+        return _dpapi(base64.b64decode(blob), False).decode("utf-8") if blob else ""
+    except (OSError, ValueError):
+        return ""
+
+
+# ── iCalendar (.ics) feeds: just what a school calendar uses ─────────────────────────────────
+def _ics_text(v: str) -> str:
+    return re.sub(r"\\([\\;,nN])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), v).strip()
+
+
+def _ics_when(value: str, params: dict) -> tuple[dt.date, str]:
+    """-> (local date, "HH:MM" or "" for all-day)."""
+    if params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", value):
+        return dt.datetime.strptime(value[:8], "%Y%m%d").date(), ""
+    stamp = dt.datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
+    if value.endswith("Z"):
+        stamp = stamp.replace(tzinfo=dt.timezone.utc)
+    elif params.get("TZID"):
+        try:
+            from zoneinfo import ZoneInfo
+            stamp = stamp.replace(tzinfo=ZoneInfo(params["TZID"].strip('"')))
+        except Exception:
+            pass  # unknown zone name: treat as local time
+    if stamp.tzinfo is not None:
+        stamp = stamp.astimezone().replace(tzinfo=None)
+    return stamp.date(), stamp.strftime("%H:%M")
+
+
+def parse_ics(text: str) -> list[dict]:
+    """VEVENTs -> [{"uid", "title", "date", "time", "course", "url"}]. Unfolds lines, unescapes text,
+    converts UTC / TZID times to local time."""
+    lines = re.sub(r"\r?\n[ \t]", "", text).splitlines()
+    out, ev = [], None
+    for line in lines:
+        if line == "BEGIN:VEVENT":
+            ev = {}
+        elif line == "END:VEVENT":
+            if ev and "DTSTART" in ev:
+                try:
+                    day, time_ = _ics_when(*ev["DTSTART"])
+                except ValueError:
+                    ev = None
+                    continue
+                title = _ics_text(ev.get("SUMMARY", ("", {}))[0]) or "Untitled"
+                out.append({
+                    "uid": ev.get("UID", ("", {}))[0] or f"{title}|{day}",
+                    "title": title,
+                    "date": day.isoformat(),
+                    "time": time_,
+                    "course": _ics_text(ev.get("LOCATION", ("", {}))[0]),
+                    "url": ev.get("URL", ("", {}))[0],
+                })
+            ev = None
+        elif ev is not None and ":" in line:
+            head, value = line.split(":", 1)
+            name, *rest = head.split(";")
+            params = dict(p.split("=", 1) for p in rest if "=" in p)
+            ev[name.upper()] = (value, params)
+    return out
+
+
+SCHOOL_FILE = DATA_DIR / "school.json"
+SCHOOL_REFRESH_MS = 60 * 60 * 1000   # hourly
+SCHOOL_KEEP_PAST_DAYS = 120
+
+
+class School(QObject):
+    """Deadlines from a school calendar feed (Brightspace: Calendar -> Subscribe). The link is a
+    secret, so it's stored DPAPI-encrypted; the feed is fetched at start and hourly, and the last
+    good copy is kept in school.json (with which items the user ticked off) for offline use."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._s = QSettings()
+        self._net = None
+        self._busy = False
+        self._error = ""
+        try:
+            data = json.loads(SCHOOL_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        self._events: list[dict] = data.get("events", [])
+        self._done: set[str] = set(data.get("done", []))
+        self._synced: float = data.get("synced", 0.0)
+        self._timer = QTimer(self, interval=SCHOOL_REFRESH_MS)
+        self._timer.timeout.connect(self.refresh)
+        if self.configured:
+            self._timer.start()
+            QTimer.singleShot(5000, self.refresh)  # after startup settles
+
+    def _url(self) -> str:
+        return unprotect_text(str(self._s.value("school/feed", "") or ""))
+
+    configured = Property(bool, lambda self: bool(self._s.value("school/feed", "")), notify=changed)
+    busy = Property(bool, lambda self: self._busy, notify=changed)
+    error = Property(str, lambda self: self._error, notify=changed)
+    count = Property(int, lambda self: sum(1 for e in self._events if e["date"] >= dt.date.today().isoformat()),
+                     notify=changed)
+    syncedAt = Property(float, lambda self: self._synced * 1000, notify=changed)  # ms, for QML Date
+
+    def events_for_year(self, year: int) -> list[dict]:
+        return [{**e, "kind": "school", "done": e["uid"] in self._done}
+                for e in self._events if e["date"].startswith(f"{year}-")]
+
+    @Slot(str, result=bool)
+    def setFeed(self, url: str) -> bool:
+        url = url.strip()
+        if url.lower().startswith("webcal://"):
+            url = "https://" + url[9:]
+        if not re.match(r"^https?://\S+$", url, re.IGNORECASE):
+            self._error = "That doesn't look like a link. Copy the whole address Brightspace shows under Subscribe."
+            self.changed.emit()
+            return False
+        self._s.setValue("school/feed", protect_text(url))
+        self._error = ""
+        self._timer.start()
+        self.refresh()
+        return True
+
+    @Slot()
+    def removeFeed(self) -> None:
+        self._s.remove("school/feed")
+        self._timer.stop()
+        self._events, self._done, self._synced, self._error = [], set(), 0.0, ""
+        SCHOOL_FILE.unlink(missing_ok=True)
+        self.changed.emit()
+
+    @Slot(str, bool)
+    def setDone(self, uid: str, done: bool) -> None:
+        (self._done.add if done else self._done.discard)(uid)
+        self._save()
+        self.changed.emit()
+
+    def _save(self) -> None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        keep = {e["uid"] for e in self._events}
+        self._done &= keep
+        tmp = SCHOOL_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"events": self._events, "done": sorted(self._done), "synced": self._synced}),
+                       encoding="utf-8")
+        tmp.replace(SCHOOL_FILE)
+
+    @Slot()
+    def refresh(self) -> None:
+        url = self._url()
+        if not url or self._busy:
+            return
+        from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
+        if self._net is None:
+            self._net = QNetworkAccessManager(self)
+        req = QNetworkRequest(QUrl(url))
+        req.setRawHeader(b"User-Agent", f"Dropdeck/{APP_VERSION}".encode())
+        req.setTransferTimeout(20000)
+        req.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute,
+                         QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy)
+        self._busy = True
+        self.changed.emit()
+        reply = self._net.get(req)
+
+        def done():
+            reply.deleteLater()
+            self._busy = False
+            code = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
+            body = bytes(reply.readAll()).decode("utf-8", "replace")
+            if reply.error() != QNetworkReply.NetworkError.NoError and not code:
+                self._error = "Couldn't connect. Showing the last copy." if self._events else "Couldn't connect."
+            elif code != 200:
+                self._error = f"Brightspace answered {code}. If you reset the link there, paste the new one."
+            elif "BEGIN:VCALENDAR" not in body:
+                self._error = "That link isn't a calendar feed. Use the link from Calendar → Subscribe."
+            else:
+                cutoff = (dt.date.today() - dt.timedelta(days=SCHOOL_KEEP_PAST_DAYS)).isoformat()
+                self._events = sorted((e for e in parse_ics(body) if e["date"] >= cutoff),
+                                      key=lambda e: (e["date"], e["time"] or "99"))
+                self._synced = time.time()
+                self._error = ""
+                self._save()
+            self.changed.emit()
+        reply.finished.connect(done)
+
+
+# ── Notes: quick text snippets (notes.json) ──────────────────────────────────────────────────
+NOTES_FILE = DATA_DIR / "notes.json"
+
+
+class Notes(QObject):
+    """Newest first. Each note: {"id", "text", "updated" (ms)}."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        try:
+            self._notes: list[dict] = json.loads(NOTES_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self._notes = []
+
+    items = Property("QVariantList", lambda self: self._notes, notify=changed)
+
+    def _save(self) -> None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = NOTES_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._notes, indent=1), encoding="utf-8")
+        tmp.replace(NOTES_FILE)
+        self.changed.emit()
+
+    @Slot(str, result=str)
+    def add(self, text: str) -> str:
+        if not text.strip():
+            return ""
+        note = {"id": uuid.uuid4().hex, "text": text.rstrip(), "updated": time.time() * 1000}
+        self._notes.insert(0, note)
+        self._save()
+        return note["id"]
+
+    @Slot(result=str)
+    def addFromClipboard(self) -> str:
+        return self.add(QGuiApplication.clipboard().text())
+
+    @Slot(str, str)
+    def update(self, note_id: str, text: str) -> None:
+        for n in self._notes:
+            if n["id"] == note_id:
+                if n["text"] != text:
+                    n["text"], n["updated"] = text, time.time() * 1000
+                    self._save()
+                return
+
+    @Slot(str)
+    def remove(self, note_id: str) -> None:
+        self._notes = [n for n in self._notes if n["id"] != note_id]
+        self._save()
+
+    @Slot(str)
+    def copy(self, text: str) -> None:
+        QGuiApplication.clipboard().setText(text)
+
+
 def time_text(hhmm: str, use24h: bool) -> str:
     return hhmm if use24h else dt.datetime.strptime(hhmm, "%H:%M").strftime("%I:%M %p").lstrip("0")
 
@@ -540,12 +822,15 @@ def remind_at(ev: dict) -> dt.datetime | None:
 
 
 class Calendar(QObject):
-    """Holidays for the chosen country plus the user's own events (events.json), and their reminders."""
+    """Holidays for the chosen country, school deadlines (School), and the user's own events
+    (events.json) with their reminders."""
     changed = Signal()
 
-    def __init__(self, settings: AppSettings, parent=None):
+    def __init__(self, settings: AppSettings, school: "School", parent=None):
         super().__init__(parent)
         self._settings = settings
+        self._school = school
+        school.changed.connect(self.changed)
         self._country = settings.country
         settings.changed.connect(self._settings_changed)
         try:
@@ -555,6 +840,8 @@ class Calendar(QObject):
         self._timer = QTimer(self, singleShot=True)
         self._timer.timeout.connect(self._check_reminders)
         self._check_reminders()
+
+    school = Property(QObject, lambda self: self._school, constant=True)
 
     def _settings_changed(self) -> None:
         if self._settings.country != self._country:
@@ -568,10 +855,13 @@ class Calendar(QObject):
 
     @Slot(int, result="QVariantMap")
     def events(self, year: int) -> dict:
-        """{"yyyy-MM-dd": [event]}: holidays first, then own events (all-day first, then by time)."""
+        """{"yyyy-MM-dd": [event]}: holidays first, then school deadlines, then own events (all-day
+        first, then by time)."""
         out: dict[str, list] = {}
         for day, name, federal in country_holidays(self._country, year):
             out.setdefault(day.isoformat(), []).append({"title": name, "kind": "holiday", "federal": federal})
+        for ev in self._school.events_for_year(year):
+            out.setdefault(ev["date"], []).append(ev)
         for ev in sorted(self._events, key=lambda e: (e["date"], not e["allDay"], e["start"])):
             if ev["date"].startswith(f"{year}-"):
                 out.setdefault(ev["date"], []).append({**ev, "kind": "user"})
@@ -1647,12 +1937,12 @@ class Lyrics(QObject):
         self.changed.emit()
 
 
-THEME_ROLES = ["background", "card", "highlight", "text", "accent"]
+THEME_ROLES = ["background", "card", "highlight", "text", "accent", "school"]
 THEME_PRESETS = {
-    "Neutral": ["#1c1c1c", "#242424", "#404040", "#dcdcdc", "#a8a8a8"],
-    "Catppuccin": ["#181825", "#1e1e2e", "#45475a", "#cdd6f4", "#cba6f7"],
-    "Black": ["#000000", "#0e0e0e", "#2e2e2e", "#e6e6e6", "#a8a8a8"],
-    "Light": ["#f3f3f3", "#ffffff", "#d4d4d4", "#1f1f1f", "#5a5a5a"],
+    "Neutral": ["#1c1c1c", "#242424", "#404040", "#dcdcdc", "#a8a8a8", "#e0a458"],
+    "Catppuccin": ["#181825", "#1e1e2e", "#45475a", "#cdd6f4", "#cba6f7", "#e0a458"],
+    "Black": ["#000000", "#0e0e0e", "#2e2e2e", "#e6e6e6", "#a8a8a8", "#e0a458"],
+    "Light": ["#f3f3f3", "#ffffff", "#d4d4d4", "#1f1f1f", "#5a5a5a", "#e0a458"],
 }
 
 
@@ -1681,6 +1971,7 @@ class Theme(QObject):
             "surface0": mix(card, hi, 0.55), "surface1": hi.name(), "surface2": mix(hi, text, 0.18),
             "overlay0": mix(text, bg, 0.52), "subtext0": mix(text, bg, 0.25), "subtext1": mix(text, bg, 0.12),
             "text": text.name(), "accent": QColor(self._role("accent")).name(),
+            "school": QColor(self._role("school")).name(),
         }
         self.changed.emit()
 
@@ -1692,6 +1983,7 @@ class Theme(QObject):
     surface2, overlay0 = _shade("surface2", changed), _shade("overlay0", changed)
     subtext0, subtext1 = _shade("subtext0", changed), _shade("subtext1", changed)
     text, accent = _shade("text", changed), _shade("accent", changed)
+    school = _shade("school", changed)
     del _shade
 
     roles = Property("QVariantList", lambda self: [{"role": r, "value": self._role(r)} for r in THEME_ROLES],
@@ -1732,7 +2024,9 @@ class Bridge(QObject):
         self._stats = Stats(self)
         self._media = Media(self)
         self._lyrics = Lyrics(self._settings, self._media, self)
-        self._calendar = Calendar(self._settings, self)
+        self._school = School(self)
+        self._notes = Notes(self)
+        self._calendar = Calendar(self._settings, self._school, self)
         self._github = GitHub(self._settings, self)
         self._hotkey_error = ""
         self._pill_hidden = False
@@ -1786,6 +2080,8 @@ class Bridge(QObject):
     stats = Property(QObject, lambda self: self._stats, constant=True)
     media = Property(QObject, lambda self: self._media, constant=True)
     lyrics = Property(QObject, lambda self: self._lyrics, constant=True)
+    school = Property(QObject, lambda self: self._school, constant=True)
+    notes = Property(QObject, lambda self: self._notes, constant=True)
     calendar = Property(QObject, lambda self: self._calendar, constant=True)
     github = Property(QObject, lambda self: self._github, constant=True)
     screenRect = Property(QRect, lambda self: self._screen_rect, constant=True)

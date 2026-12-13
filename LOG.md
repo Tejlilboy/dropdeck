@@ -3,6 +3,31 @@
 Newest first. Each entry: what changed, why, and anything left open.
 Entries for the Windows port are prefixed **[Windows]**.
 
+## 2026-12-13: [Windows] v0.6.0: School deadlines, Notes page, page switches
+
+- School deadlines from Brightspace. The official API needs an app registered by the school's
+  admin, so Dropdeck uses the per-user iCal link from Brightspace's Calendar → Subscribe instead.
+  `School` (dropdeck.py) stores the link DPAPI-encrypted (`school/feed`, CryptProtectData via
+  ctypes, no new dependency), turns webcal:// into https://, fetches it with QtNetwork 5 s after
+  start and then hourly (20 s timeout), and parses it with a small `parse_ics` (line folding,
+  escapes, VALUE=DATE, UTC and TZID times converted to local; LOCATION becomes the course).
+  Clear errors for no connection, HTTP errors and a link that returns a web page instead of a
+  calendar. Deadlines (up to 120 days back) and ticked-off uids go to `school.json`.
+- Calendar merges school items as kind "school": a dot in the new theme colour **School**
+  (`#e0a458` in every preset, so preset detection still works), "Due 11:59 PM · COURSE" in the
+  day list with a checkbox; ticked items get struck through and lose their dot. The Dashboard's
+  today/upcoming list shows them too, minus the ticked ones.
+- Notes page (before GitHub): `Notes` keeps `notes.json`, newest first; type + Enter or
+  **Paste** from the clipboard; click to edit inline (empty deletes); copy and delete buttons.
+- Every page can be switched off in Settings → Pages (`hiddenPages`; the old `showGitHub`
+  setting still migrates). At least one stays on. Tabs, keys 1–6 and `--open` count only the
+  pages that are on; switching a page on or off keeps you on the page you were looking at.
+  Dashboard cards follow the switches (an odd last card spans both columns).
+- Uninstaller: always deletes `school.json`; asks about events and notes together.
+- Tested offscreen against a local fake feed (22 checks: encryption round trip, UTC/TZID/all-day
+  dates, folding, tick-off, notes, page switches, remove); no QML warnings. Not yet tried against
+  a real Brightspace link.
+
 ## 2026-12-13: [Windows] v0.5.0: Lyrics on the Media page (LRCLIB, opt-in)
 
 - `Lyrics` (dropdeck.py) watches the Media state; when the track changes (after 1.2 s, so skipping

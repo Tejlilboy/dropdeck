@@ -56,8 +56,20 @@ Rectangle {
     }
 
     readonly property var roleNames: ({
-        background: "Background", card: "Cards", highlight: "Highlight", text: "Text", accent: "Accent"
+        background: "Background", card: "Cards", highlight: "Highlight", text: "Text", accent: "Accent",
+        school: "School"
     })
+    function saveFeed() {
+        if (feedField.text.trim() === "") return;
+        if (bridge.school.setFeed(feedField.text)) feedField.text = "";
+    }
+    function agoText(ms) {
+        const m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+        if (m < 1) return "just now";
+        if (m < 60) return m + " min ago";
+        if (m < 1440) return Math.floor(m / 60) + " h ago";
+        return Math.floor(m / 1440) + " d ago";
+    }
 
     MouseArea {
         anchors.fill: parent
@@ -163,18 +175,35 @@ Rectangle {
                     NavButton { iconName: "chevron-right"; onClicked: panel.stepCountry(1) }
                 }
 
-                Heading { text: "GITHUB TAB" }
-                RowLayout {
+                Heading { text: "PAGES" }
+                Flow {
+                    Layout.fillWidth: true
                     spacing: 4
-                    Chip { text: "Show"; selected: appSettings.showGitHub; onClicked: appSettings.showGitHub = true }
-                    Chip { text: "Hide"; selected: !appSettings.showGitHub; onClicked: appSettings.showGitHub = false }
+                    Repeater {
+                        model: [["dashboard", "Dashboard"], ["media", "Media"], ["calendar", "Calendar"],
+                                ["system", "System"], ["notes", "Notes"], ["github", "GitHub"]]
+                        delegate: Chip {
+                            required property var modelData
+                            readonly property bool shown: !appSettings.hiddenPages.includes(modelData[0])
+                            text: (shown ? "\u2713 " : "") + modelData[1]
+                            selected: shown
+                            onClicked: appSettings.setPageShown(modelData[0], !shown)
+                        }
+                    }
                 }
                 Text {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: theme.overlay0
-                    text: "Your repos and commits. The tab walks you through connecting."
+                    text: "Click a page to switch it on or off. At least one stays on."
+                }
+                Text {
+                    Layout.topMargin: 2
+                    text: "GitHub"
+                    color: theme.subtext0
+                    font.pixelSize: 12
+                    font.bold: true
                 }
                 RowLayout {
                     spacing: 6
@@ -188,6 +217,56 @@ Rectangle {
                         text: "Revoke"
                         onClicked: panel.bridge.github.setAllowed(false)
                     }
+                }
+
+                Heading { text: "SCHOOL CALENDAR" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Field {
+                        id: feedField
+                        Layout.fillWidth: true
+                        placeholder: panel.bridge.school.configured ? "Linked \u00b7 paste a new link to replace" : "Paste your Brightspace calendar link"
+                        input.echoMode: TextInput.Password
+                        onAccepted: panel.saveFeed()
+                    }
+                    Chip {
+                        text: "Save"
+                        selected: feedField.text.trim() !== ""
+                        onClicked: panel.saveFeed()
+                    }
+                }
+                RowLayout {
+                    spacing: 6
+                    visible: panel.bridge.school.configured || panel.bridge.school.error !== ""
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 210
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        color: panel.bridge.school.error !== "" ? theme.text : theme.subtext0
+                        text: panel.bridge.school.busy ? "Syncing\u2026"
+                              : panel.bridge.school.error !== "" ? panel.bridge.school.error
+                              : panel.bridge.school.count + (panel.bridge.school.count === 1 ? " deadline ahead" : " deadlines ahead")
+                                + (panel.bridge.school.syncedAt > 0 ? " \u00b7 synced " + panel.agoText(panel.bridge.school.syncedAt) : "")
+                    }
+                    Chip {
+                        visible: panel.bridge.school.configured
+                        text: "Refresh"
+                        onClicked: panel.bridge.school.refresh()
+                    }
+                    Chip {
+                        visible: panel.bridge.school.configured
+                        text: "Remove"
+                        onClicked: panel.bridge.school.removeFeed()
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: theme.overlay0
+                    text: "Brightspace \u2192 Calendar \u2192 Subscribe, then copy the link. It's stored encrypted on this PC and checked hourly. Deadlines show as dots in the calendar."
                 }
 
                 Heading { text: "LYRICS" }

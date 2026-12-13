@@ -9,7 +9,7 @@ This repo holds two takes on the same idea:
 
 | | What | Status |
 |---|---|---|
-| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (with your own events and Windows reminders), System stats, GitHub; settings, colour themes, installer, resizable pages, colour wheel | v0.5.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
+| [**Windows**](windows/) | **Dropdeck** desktop app: Dashboard, Media (YouTube, YouTube Music, Spotify... with controls and volume), Calendar (your own events, Windows reminders and Brightspace school deadlines), System stats, Notes, GitHub; any page can be switched off; settings, colour themes, installer, resizable pages, colour wheel | v0.6.0, [download](https://github.com/Tejlilboy/dropdeck/releases/latest) |
 | [**Linux (KDE Plasma 6)**](#linux-kde-plasma-6) | The original: a clock sheet plus other desktop customizations for KDE Plasma 6 on Garuda Linux (Mokka theme) | personal setup, installed by hand |
 
 ## Windows
@@ -19,7 +19,11 @@ Download `Dropdeck-Setup-<version>.exe` from the
 **Win+Alt+C**. No admin rights or Python needed. The installer isn't code-signed yet, so Windows
 may ask you to confirm (**More info** → **Run anyway**).
 
-- **Five pages:** Dashboard, Media, Calendar, System, GitHub (keys 1–5).
+- **Six pages:** Dashboard, Media, Calendar, System, Notes, GitHub (keys 1–6). Switch off any
+  you don't use.
+- **School deadlines:** paste your Brightspace calendar link and assignments show up in the
+  calendar, each due day marked with a dot in a colour you pick.
+- **Notes:** a quick scratch pad; paste something in and grab it later.
 - **Media controls** for YouTube, YouTube Music, Spotify and anything else in Windows' media
   controls: cover art, seek, skip, app and system volume, and optional time-synced lyrics.
 - **A clock pill that stays:** turn Auto hide off and the small clock at the top of the screen
