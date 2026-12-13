@@ -329,7 +329,7 @@ Item {
                                  : dash.ago(Date.now() - new Date(modelData.pushedAt).getTime())
                             color: st && (st.ahead > 0 || st.changed > 0) ? theme.text : theme.overlay0
                             font.pixelSize: 12
-                            font.bold: st && (st.ahead > 0 || st.changed > 0)
+                            font.bold: !!(st && (st.ahead > 0 || st.changed > 0))
                         }
                     }
                 }

@@ -32,13 +32,11 @@ Entries for the Windows port are prefixed **[Windows]**.
 - Colours: Catppuccin preset replaced by **Custom**: any colour edit that doesn't match a preset
   saves the six colours to `color/custom`, and Custom brings them back. Colours that matched no
   preset at first start (e.g. the old Catppuccin) become the Custom set.
-- Lighter: Qt Quick now draws with its software renderer instead of Direct3D
-  (`use_software_rendering`, `DROPDECK_GPU=1` to compare). Nothing here needs shaders (Shapes
-  work in software), and pages/colour wheel render the same. Measured on the frozen build:
-  idle 245 → 108 MB private, 3,170 → 500 handles, 49 → 11 threads, ~0% CPU; after opening
-  the deck 246 → 154 MB, 3,150 → 1,450 handles. Most of the old cost was the GPU driver loaded
-  once per window. Wi-Fi status (a `netsh` launch) is checked every 30 s instead of 5 s while
-  not on Wi-Fi.
+- Tried Qt Quick's software renderer to save memory (idle 245 → 108 MB, 3,170 → 500 handles:
+  most of the cost is the GPU driver, loaded once per window). Reverted: on the real desktop the
+  deck never appeared (the translucent, masked window doesn't present with the software
+  backend); offscreen test renders hid this. Kept: Wi-Fi status (a `netsh` launch) is checked
+  every 30 s instead of 5 s while not on Wi-Fi.
 - Weather beside the clock: `Weather` (dropdeck.py) uses Open-Meteo (free, no key). Opt-in:
   a city typed in Settings is looked up once (geocoding; "City, Country" prefers that country),
   coordinates rounded to 2 decimals. Forecast fetched at launch and on deck open if older than

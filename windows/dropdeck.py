@@ -2562,18 +2562,7 @@ def selftest(out: Path) -> int:
     return 0 if "mediaError" not in report and "volumeError" not in report else 1
 
 
-def use_software_rendering() -> None:
-    """Draw with the CPU (Qt Quick's software renderer) instead of Direct3D. The deck is small and
-    mostly still, so it looks and feels the same, but it skips loading the GPU driver into the
-    process: measured about 85 MB less memory, 1,650 fewer handles and 24 fewer threads.
-    DROPDECK_GPU=1 switches back, for comparison."""
-    if os.environ.get("DROPDECK_GPU") != "1":
-        from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
-        QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
-
-
 def main() -> int:
-    use_software_rendering()
     app = QGuiApplication(sys.argv)
     app.setOrganizationName("Dropdeck")  # settings go to HKCU\Software\Dropdeck\Dropdeck
     app.setApplicationName("Dropdeck")
